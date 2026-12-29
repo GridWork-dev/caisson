@@ -226,6 +226,11 @@ describe("check", () => {
     expect(await by("Grace Other")).toContain("says that Grace Other read");
     const codex = written("Ada", "fix: y\n\nco-authored-by: Codex <x@y.z>");
     expect(await by("Codex", written("Ada"), codex)).toContain("wrote a part");
+    const indented = written(
+      "Ada",
+      "fix: y\n\n  Co-Authored-By: Codex <x@y.z>",
+    );
+    expect(await by("Codex", indented)).toContain("wrote a part");
     // A second reader who is from outside is enough.
     const both = `${approval(READ, "Claude")}\n${approval(READ, "Gemini")}`;
     expect(await ask({ [COMMENTS]: [comment(OWNER, both)] })).toContain(
@@ -270,6 +275,11 @@ describe("check", () => {
       expect(await ask({}, {}, waiting(name))).toContain("not in its version");
     for (const name of [`"${A}b"`, `'${A}-b'`])
       expect(await ask({}, {}, waiting(name))).not.toContain("STOPPED");
+    // The page in that folder that explains it is no changeset.
+    const page = waiting(A)[".changeset/x.md"]!;
+    expect(await ask({}, {}, { ".changeset/README.md": page })).not.toContain(
+      "STOPPED",
+    );
   });
 
   test("a package or version that npm cannot compare stops", async () => {

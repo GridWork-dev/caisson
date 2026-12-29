@@ -157,7 +157,7 @@ export async function check(options: Options): Promise<void> {
       .flatMap(({ commit: { author, message } }) => [
         author?.name ?? "",
         ...Array.from(
-          message.matchAll(/^co-authored-by:([^<\n]*)/gim),
+          message.matchAll(/^[ \t]*co-authored-by:([^<\n]*)/gim),
           ([, name]) => name!,
         ),
       ])
@@ -176,7 +176,7 @@ export async function check(options: Options): Promise<void> {
 
   // 4. The version numbers say honestly how much changes.
   const pending = readdirSync(join(root, ".changeset"))
-    .filter((file) => file.endsWith(".md"))
+    .filter((file) => file.endsWith(".md") && file !== "README.md")
     .map((file) => readFileSync(join(root, ".changeset", file), "utf8"));
   for (const { name, version, change } of list) {
     // The names stand between the first two lines of dashes, with or without quotes.

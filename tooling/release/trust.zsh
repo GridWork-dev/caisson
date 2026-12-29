@@ -62,6 +62,7 @@ done
 node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 9) ? 0 : 1)' ||
   stop 'This needs Node.js 22.9 or newer: install the LTS version from https://nodejs.org.'
 tmp=$(mktemp -d "${${TMPDIR:-/tmp}%/}/trust.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$tmp"' EXIT
 cd -- "$tmp" || exit 1 # so that npm reads no settings of a project
 # npm's settings, sign-in and cache for this script alone.
 export npm_config_userconfig="$tmp/npmrc" npm_config_cache="$tmp/cache"
@@ -79,7 +80,7 @@ show_errors() {
 ask_npm() {
   sleep 2 # npm asks for this between two calls
   on_screen=0
-  answer=$(run_npm "$@" --json 2>"$tmp/errors") && return 0
+  answer=$(run_npm "$@" --json </dev/null 2>"$tmp/errors") && return 0
   [[ "$(<"$tmp/errors")" == *'code EOTP'* ]] || return 1
   print -r -- '
 npm asks for your passkey. Press Enter and confirm in the browser.
@@ -107,7 +108,7 @@ read_answer() {
 look() {
   ask_npm trust list "$1" || { show_errors; stop "npm did not say what is set up for $1."; }
   if (( on_screen )); then
-    answer=$(run_npm trust list "$1" --json 2>"$tmp/errors") || {
+    answer=$(run_npm trust list "$1" --json </dev/null 2>"$tmp/errors") || {
       show_errors
       stop 'npm asked again. On its page, choose to skip the question for the next 5 minutes, then start again.'
     }
@@ -120,13 +121,32 @@ read_github() {
     { show_errors; stop "GitHub did not answer, or this is not public there yet: $repo$1. If the repository is still being moved to that name, wait for that."; }
 }
 
-# The work runs in a shell of its own, down to the closing bracket. The one around it ignores Ctrl-C and a closed
-# window, so that it always signs out again and deletes the folder.
+# The window was closed. The system may tell that only to the first program in it, so pass it on to all of them:
+# they are one process group. What is still there after ten seconds is ended the hard way.
+gone=0
+closed() {
+  trap '' HUP
+  gone=1
+  exec </dev/null >/dev/null 2>&1 # nobody can read it any more
+  local -a others
+  kill -HUP 0
+  for i in {1..20}; do
+    sleep 0.5
+    others=(${$(pgrep -g 0):#$$})
+    (( ${#others} )) || return 0
+  done
+  kill -KILL $others
+}
+
+# The work runs in a shell of its own, down to the closing bracket. The one around it ignores Ctrl-C, and hears at
+# once when the window is closed. So it always signs out again and deletes the folder.
 setopt posix_traps # otherwise zsh ends the ignoring in each shell inside, also in the one that signs out
-trap '' INT HUP TERM
+setopt traps_async # do not wait for npm first
+trap '' INT TERM
+trap closed HUP
 (
+setopt no_traps_async
 trap 'trap "" INT; result; exit 130' INT
-trap 'exit 129' HUP
 trap 'exit 143' TERM
 
 # 1. Is GitHub ready? Otherwise the first release cannot work, and the setup would expire.
@@ -254,6 +274,8 @@ npm does not say whether a setup from earlier has expired. If the release says t
 that setup at https://www.npmjs.com/package/<name>/access and start this again.'
 )
 code=$?
+trap '' HUP
+(( ! gone )) || code=129 # the real one can get lost while closed() runs
 
 # 5. However that ended: sign out again and delete the folder.
 if [[ -s "$tmp/npmrc" && "$(<"$tmp/npmrc")" == *_authToken=* ]]; then
@@ -263,5 +285,4 @@ Signing out of npm again.'
   (setopt monitor; run_npm logout --fetch-retries 0 --fetch-timeout 20000 </dev/null >/dev/null 2>&1 & wait $!) ||
     print -ru2 -- 'npm did not confirm that. This sign-in is not stored any more, and it ends by itself after two hours.'
 fi
-rm -rf -- "$tmp"
 exit $code

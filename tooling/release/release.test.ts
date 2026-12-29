@@ -3,11 +3,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Release, checksums, fileName } from "./list";
-import { groupsOf, hasItAlready } from "./publish";
+import { explain, groupsOf, hasItAlready } from "./publish";
 
 const TMP = mkdtempSync(join(tmpdir(), "release-test-"));
 
@@ -36,6 +36,8 @@ interface Stored {
   /** Uploaded, but still being checked by npm until this time. */
   shownAt: number;
   provenance: boolean;
+  /** Published by a workflow, not by a person. */
+  trusted?: boolean;
 }
 
 /** The parts of npm's registry that a release uses, and the stop switch on GitHub. */
@@ -95,9 +97,11 @@ class Registry {
       ([, { shownAt }]) => shownAt <= Date.now(),
     );
     const pages = Object.fromEntries(
-      shown.map(([v, { integrity, provenance }]) => {
+      shown.map(([v, { integrity, provenance, trusted }]) => {
         const attestations = provenance ? { provenance: {} } : undefined;
-        return [v, { name, version: v, dist: { integrity, attestations } }];
+        const _npmUser = trusted ? { trustedPublisher: { id: "github" } } : {};
+        const dist = { integrity, attestations };
+        return [v, { name, version: v, dist, _npmUser }];
       }),
     );
     if (version)
@@ -142,6 +146,7 @@ class Registry {
       integrity: `sha512-${hash.digest("base64")}`,
       shownAt: Date.now() + this.checkTime,
       provenance: this.signs,
+      trusted: true,
     });
     found.latest = body["dist-tags"].latest ?? found.latest;
     this.uploads.push(`${name}@${version}`);
@@ -150,14 +155,19 @@ class Registry {
 }
 
 let folders = 0;
-/** Packed files as the build job hands them on. `needs` are exact versions. */
+/** Packed files as the build job hands them on. `needs` are exact versions, `more` are other fields. */
 function packed(
-  packages: [name: string, version: string, needs?: Record<string, string>][],
+  packages: [
+    name: string,
+    version: string,
+    needs?: Record<string, string>,
+    more?: object,
+  ][],
 ): { folder: string; list: Release[] } {
   const folder = join(TMP, String((folders += 1)));
   mkdirSync(join(folder, "package"), { recursive: true });
-  const list = packages.map(([name, version, dependencies = {}]): Release => {
-    const manifest = { name, version, dependencies };
+  const list = packages.map(([name, version, dependencies = {}, more]) => {
+    const manifest = { name, version, dependencies, ...more };
     writeFileSync(
       join(folder, "package", "package.json"),
       JSON.stringify(manifest),
@@ -165,7 +175,8 @@ function packed(
     const file = join(folder, fileName(name, version));
     execFileSync("tar", ["-czf", file, "-C", folder, "package"]);
     const what = `What is new in ${version}.`;
-    return { name, version, change: "minor", what, ...checksums(file) };
+    const change = "minor" as const;
+    return { name, version, change, what, ...checksums(file) };
   });
   return { folder, list };
 }
@@ -221,10 +232,15 @@ function release(
   };
   const script = `
     import { writeFileSync } from "node:fs";
-    import { publish } from ${JSON.stringify(join(import.meta.dir, "publish.ts"))};
+    import { explain, publish } from ${JSON.stringify(join(import.meta.dir, "publish.ts"))};
     const say = (line) => console.log(line);
     const report = (text) => writeFileSync(${JSON.stringify(summary)}, text);
-    await publish({ ...${JSON.stringify(options)}, say, report });`;
+    try {
+      await publish({ ...${JSON.stringify(options)}, say, report });
+    } catch (error) {
+      say(explain(error));
+      process.exit(1);
+    }`;
   const child = spawn("node", ["--input-type=module", "-e", script], {
     env: {
       PATH: path,
@@ -405,11 +421,16 @@ describe.concurrent("publish", () => {
     const registry = before();
     registry.signs = false;
     const files = packed(CHAIN);
-    const run = await release(registry, files, { patience: 1_500 }).done;
-    expect(run.code).toBe(1);
-    expect(run.output).toContain("without its provenance");
-    expect(registry.uploads).toEqual([`${A}@1.1.0`]);
-    expect(run.summary).not.toContain(COMMIT);
+    // The first start uploads it and stops. A second one finds it on npm, and stops too.
+    for (const patience of [1_500, 20_000]) {
+      const run = await release(registry, files, { patience }).done;
+      expect(run.code).toBe(1);
+      expect(run.output).toContain("without its provenance");
+      expect(run.output).toContain("Do not start again. Somebody has to look");
+      expect(run.output).not.toContain("A new release goes on");
+      expect(registry.uploads).toEqual([`${A}@1.1.0`]);
+      expect(run.summary).not.toContain(COMMIT);
+    }
   }, 60_000);
 
   test("a version that was published by hand is named so, and stops nothing", async () => {
@@ -527,6 +548,47 @@ describe.concurrent("publish", () => {
     expect(code).toBe(1);
     expect(output).toContain(`${A}@1.1.0 is needed, but it is neither on npm`);
     expect(registry.uploads).toEqual([]);
+  }, 60_000);
+
+  test("a need counts in each of the three lists, also when it stands in two", async () => {
+    // 1.1.0 is nowhere, but 1.0.0 is on npm.
+    const nowhere = { [A]: "1.1.0" };
+    const there = { [A]: "^1.0.0" };
+    const manifests: [needs: Record<string, string>, more: object][] = [
+      [nowhere, { peerDependencies: there }],
+      [nowhere, { optionalDependencies: there }],
+      [there, { peerDependencies: nowhere }],
+      [{}, { peerDependencies: nowhere }],
+      [{}, { optionalDependencies: nowhere }],
+    ];
+    await Promise.all(
+      manifests.map(async ([needs, more]) => {
+        const registry = before();
+        const files = packed([[B, "3.0.1", needs, more]]);
+        const { code, output } = await release(registry, files).done;
+        expect(code).toBe(1);
+        expect(output).toContain(`${A}@1.1.0 is needed, but it is neither on`);
+        expect(registry.uploads).toEqual([]);
+      }),
+    );
+  }, 60_000);
+
+  test("a file that holds another package or version stops everything", async () => {
+    for (const other of [{ name: B }, { version: "1.1.1" }]) {
+      const registry = before();
+      const { folder, list } = packed([[A, "1.1.0"]]);
+      // The checksums are right, but the list calls the file something else.
+      const item = { ...list[0]!, ...other };
+      copyFileSync(
+        join(folder, fileName(A, "1.1.0")),
+        join(folder, fileName(item.name, item.version)),
+      );
+      const files = { folder, list: [item] };
+      const { code, output } = await release(registry, files).done;
+      expect(code).toBe(1);
+      expect(output).toContain("holds another package or version");
+      expect(registry.uploads).toEqual([]);
+    }
   }, 60_000);
 
   test("what npm does not show in time holds back all that needs it", async () => {
@@ -690,6 +752,41 @@ describe.concurrent("publish", () => {
     expect(output).not.toContain("short-lived");
     expect(registry.uploads).toEqual([]);
   }, 60_000);
+});
+
+test("the general advice is to start again, but not without provenance", () => {
+  expect(explain(new Error("No."))).toBe(
+    "STOPPED: No.\nA new release goes on from here: nothing is uploaded twice.",
+  );
+});
+
+test("the last install runs no install scripts, and sees a wrong version", () => {
+  const folder = mkdtempSync(join(TMP, "install-"));
+  const words = join(folder, "words");
+  // Stands in for npm and Bun: notes how it was called, and installs version 1.1.0.
+  for (const tool of ["npm", "bun"])
+    writeFileSync(
+      join(folder, tool),
+      `#!/bin/sh\necho "$0 $*" >> "${words}"\nmkdir -p "node_modules/${A}"\necho '{ "version": "1.1.0" }' > "node_modules/${A}/package.json"\n`,
+      { mode: 0o755 },
+    );
+  const script = `
+    import { install } from ${JSON.stringify(join(import.meta.dir, "install.ts"))};
+    const found = ["npm", "bun"].flatMap((tool) =>
+      ["1.1.0", "1.2.0"].map((version) => install(tool, [{ name: "${A}", version }])));
+    console.log(JSON.stringify(found));`;
+  const output = execFileSync("node", ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: { PATH: `${folder}:${process.env.PATH}`, TMPDIR: folder },
+  });
+  const wrong = [`${A}: 1.1.0`];
+  expect(JSON.parse(output)).toEqual([[], wrong, [], wrong]);
+  const calls = readFileSync(words, "utf8").trim().split("\n");
+  expect(calls).toHaveLength(4);
+  for (const call of calls) {
+    expect(call).toStartWith(`${folder}/`);
+    expect(call).toContain(" --ignore-scripts ");
+  }
 });
 
 test("a run that takes too long is ended, and its npm too", async () => {

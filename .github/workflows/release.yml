@@ -83,7 +83,7 @@ jobs:
     needs: [check, pack]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # Up to 30 minutes for each group of packages, usually about five.
+    # npm may take 30 minutes after the last upload of each group of packages. Usually it is about five.
     timeout-minutes: 350
     environment: npm
     permissions:

@@ -49,6 +49,17 @@ const CHECK_LIMIT = 6 * 60 * 60_000;
 /** npm has this version with other contents. Waiting does not help. */
 class OtherContents extends Error {}
 
+/** A version stands on npm without the statement about where it was built. Starting again does not help. */
+class NoProvenance extends Error {}
+
+/** What the log says at the end when a release stops. */
+export function explain(error: unknown): string {
+  const reason = `STOPPED: ${error instanceof Error ? error.message : String(error)}`;
+  return error instanceof NoProvenance
+    ? `${reason}\nDo not start again. Somebody has to look at this version on npm first.`
+    : `${reason}\nA new release goes on from here: nothing is uploaded twice.`;
+}
+
 /** A version of one of our packages that another one needs. */
 interface Need {
   name: string;
@@ -130,6 +141,8 @@ export async function publish(options: Options): Promise<void> {
   const byName = new Map(list.map((item) => [item.name, item]));
   const states = new Map<string, State>();
   const withProvenance = new Set<string>();
+  /** npm says that no person published these, but a workflow that it trusts. */
+  const fromWorkflow = new Set<string>();
 
   const set = (name: string, state: State): void => {
     states.set(name, state);
@@ -153,6 +166,7 @@ export async function publish(options: Options): Promise<void> {
     const page = (await ask(versionPage(item.name, item.version))) as
       | {
           dist?: { integrity?: string; attestations?: { provenance?: object } };
+          _npmUser?: { trustedPublisher?: object };
         }
       | undefined;
     if (page === undefined) return false;
@@ -161,6 +175,7 @@ export async function publish(options: Options): Promise<void> {
         `npm has other contents for ${item.name}@${item.version} than the reviewed file.`,
       );
     if (page.dist.attestations?.provenance) withProvenance.add(item.name);
+    if (page._npmUser?.trustedPublisher) fromWorkflow.add(item.name);
     return true;
   };
 
@@ -187,13 +202,14 @@ export async function publish(options: Options): Promise<void> {
     ) as Record<string, unknown>;
     if (manifest.name !== item.name || manifest.version !== item.version)
       throw new Error(`${tarball} holds another package or version.`);
-    const wanted = Object.entries({
-      ...(manifest.dependencies as object),
-      ...(manifest.optionalDependencies as object),
-      ...(manifest.peerDependencies as object),
-    } as Record<string, string>).filter(([name]) =>
-      name.startsWith("@caisson-sh/"),
-    );
+    // One name can stand in two of the lists, with two ranges. Both count.
+    const wanted = [
+      manifest.dependencies,
+      manifest.optionalDependencies,
+      manifest.peerDependencies,
+    ]
+      .flatMap((some) => Object.entries((some ?? {}) as Record<string, string>))
+      .filter(([name]) => name.startsWith("@caisson-sh/"));
     needs.set(
       item.name,
       // The lowest version that fits: our packages name each other as 1.2.3 or ^1.2.3.
@@ -235,13 +251,18 @@ export async function publish(options: Options): Promise<void> {
   // 2. What npm has. Nothing is uploaded unless all of these answers are good.
   await Promise.all(
     list.map(async (item) => {
-      if (await isShown(item))
+      if (await isShown(item)) {
+        if (fromWorkflow.has(item.name) && !withProvenance.has(item.name))
+          throw new NoProvenance(
+            `npm shows ${item.name}@${item.version} as published by a workflow, but without its provenance.`,
+          );
         return set(
           item.name,
           withProvenance.has(item.name)
             ? "was on npm already"
             : "was on npm already, published by hand",
         );
+      }
       const reason = await whyNotNewest(item);
       if (reason) throw new Error(reason);
       set(item.name, "not uploaded");
@@ -345,6 +366,7 @@ export async function publish(options: Options): Promise<void> {
     const end = Date.now() + patience;
     for (;;) {
       let trouble = "";
+      const bare: Release[] = [];
       const missing = open.filter(
         ({ name }) => states.get(name) !== "published",
       );
@@ -353,7 +375,7 @@ export async function publish(options: Options): Promise<void> {
           try {
             if (!(await isShown(item))) return;
             if (withProvenance.has(item.name)) set(item.name, "published");
-            else trouble = " It is there, but without its provenance.";
+            else bare.push(item);
           } catch (error) {
             if (error instanceof OtherContents) throw error;
             trouble = ` Last trouble: ${String(error)}.`;
@@ -361,6 +383,11 @@ export async function publish(options: Options): Promise<void> {
         }),
       );
       if (open.every(({ name }) => states.get(name) === "published")) break;
+      const [first] = bare;
+      if (Date.now() >= end && first)
+        throw new NoProvenance(
+          `npm shows ${first.name}@${first.version}, but without its provenance. A new start could take it for a version that was published by hand.`,
+        );
       if (Date.now() >= end)
         throw new Error(
           `npm took an upload, but did not show it in time.${trouble} Start a new release later.`,
@@ -393,9 +420,7 @@ if (import.meta.main) {
       report: (text) => writeFileSync(summary, text),
     });
   } catch (error) {
-    process.stdout.write(
-      `STOPPED: ${error instanceof Error ? error.message : String(error)}\nA new release goes on from here: nothing is uploaded twice.\n`,
-    );
+    process.stdout.write(`${explain(error)}\n`);
     process.exit(1);
   }
 }

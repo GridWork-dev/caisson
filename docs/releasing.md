@@ -13,7 +13,7 @@ Switch the workflow off, and cancel a release that is running:
 gh workflow disable release.yml --repo GridWork-dev/caisson
 gh run list --all --workflow release.yml --repo GridWork-dev/caisson --json databaseId,status \
   --jq '.[] | select(.status != "completed") | .databaseId' |
-  xargs -n 1 gh run cancel --repo GridWork-dev/caisson
+  while read -r id; do gh run cancel "$id" --repo GridWork-dev/caisson; done
 ```
 
 After the first line nothing new starts, and nobody has to approve or merge anything. A release that is running
@@ -98,6 +98,10 @@ does not work, because its check may be out of date by then. If `main` has moved
 an approval of its own. Versions that npm has are compared and skipped, never uploaded twice. When npm says that
 it has a version already, that alone proves nothing: npm has to show the reviewed contents. If npm took a version
 but does not show it for more than an hour, npm may be holding it back: look for a message from npm.
+
+**One reason is different.** If the log says that npm shows a version without its provenance, do not start again.
+Somebody has to look at that version on npm first, because a new start could take it for one that was published by
+hand.
 
 ## What it cannot see
 
