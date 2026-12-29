@@ -25,6 +25,9 @@ export interface Options {
   folder: string;
   list: Release[];
   commit: string;
+  /** The attempt of the run that this is, and the attempt and time of the check before it. */
+  attempt: string;
+  checked: { attempt: string; time: number };
   github: GitHub;
   registry: string;
   /** Off in the tests only: it writes into a public log. */
@@ -41,6 +44,7 @@ export interface Options {
 
 const SIDE_BY_SIDE = 5;
 const UPLOAD_LIMIT = 5 * 60_000;
+const CHECK_LIMIT = 6 * 60 * 60_000;
 
 /** npm has this version with other contents. Waiting does not help. */
 class OtherContents extends Error {}
@@ -54,11 +58,13 @@ interface Need {
 type State =
   | "not uploaded"
   | "was on npm already"
+  | "was on npm already, published by hand"
   | "npm took it, but does not show it yet"
   | "npm says that it is there already, which is not proven yet"
   | "published"
   | "held back by the stop switch"
   | "held back, because npm does not show what it needs"
+  | "held back, because of the newest version on npm"
   | "failed";
 
 /** Put the packages in order: each group needs only what is in the groups before it. */
@@ -119,7 +125,8 @@ export function hasItAlready(
 
 export async function publish(options: Options): Promise<void> {
   const { folder, list, commit, github, registry } = options;
-  const { provenance = true, limit, pause, patience, say, report } = options;
+  const { attempt, checked, provenance = true, limit, pause } = options;
+  const { patience, say, report } = options;
   const byName = new Map(list.map((item) => [item.name, item]));
   const states = new Map<string, State>();
   const withProvenance = new Set<string>();
@@ -157,6 +164,11 @@ export async function publish(options: Options): Promise<void> {
     return true;
   };
 
+  // GitHub can start this job again by itself, up to 30 days later. What was checked may have changed.
+  if (checked.attempt !== attempt || !(Date.now() - checked.time < CHECK_LIMIT))
+    throw new Error(
+      "The check was made for another attempt, or more than six hours ago. Start a new release.",
+    );
   const stopped = await whyStopped(github);
   if (stopped) throw new Error(stopped);
 
@@ -207,22 +219,31 @@ export async function publish(options: Options): Promise<void> {
     return (await ask(versionPage(name, version))) !== undefined;
   };
 
+  /** Would this version move `latest` back, or is that not known? */
+  const whyNotNewest = async (item: Release): Promise<string | undefined> => {
+    const tags = (await ask(
+      `-/package/${item.name.replace("/", "%2f")}/dist-tags`,
+    )) as { latest?: string } | undefined;
+    if (tags?.latest === undefined)
+      return `npm does not know ${item.name}. The owner publishes the first version of a new package by hand.`;
+    // Equal: an earlier run uploaded it, and npm is still checking it. The upload finds out.
+    if (item.version === tags.latest || isAbove(item.version, tags.latest))
+      return undefined;
+    return `${item.name}@${item.version} is not above ${tags.latest}, the latest version on npm.`;
+  };
+
   // 2. What npm has. Nothing is uploaded unless all of these answers are good.
   await Promise.all(
     list.map(async (item) => {
-      if (await isShown(item)) return set(item.name, "was on npm already");
-      const tags = (await ask(
-        `-/package/${item.name.replace("/", "%2f")}/dist-tags`,
-      )) as { latest?: string } | undefined;
-      if (tags?.latest === undefined)
-        throw new Error(
-          `npm does not know ${item.name}. The owner publishes the first version of a new package by hand.`,
+      if (await isShown(item))
+        return set(
+          item.name,
+          withProvenance.has(item.name)
+            ? "was on npm already"
+            : "was on npm already, published by hand",
         );
-      // Equal: an earlier run uploaded it, and npm is still checking it. The upload below finds out.
-      if (item.version !== tags.latest && !isAbove(item.version, tags.latest))
-        throw new Error(
-          `${item.name}@${item.version} is not above ${tags.latest}, the latest version on npm.`,
-        );
+      const reason = await whyNotNewest(item);
+      if (reason) throw new Error(reason);
       set(item.name, "not uploaded");
     }),
   );
@@ -252,7 +273,19 @@ export async function publish(options: Options): Promise<void> {
         "held back, because npm does not show what it needs",
       );
     }
-    held ??= await whyStopped(github);
+    // Asked again too: another version can appear in between, and npm itself goes on without an answer.
+    const reason = await whyNotNewest(item).catch((error: unknown) =>
+      String(error),
+    );
+    if (reason) {
+      say(`${item.name}: ${reason}`);
+      return set(item.name, "held back, because of the newest version on npm");
+    }
+    if (!held) {
+      // Others may have found the switch off in the meantime. A late answer must not turn it on again.
+      const stop = await whyStopped(github);
+      if (stop) held = stop;
+    }
     if (held) return set(item.name, "held back by the stop switch");
     const file = resolve(folder, fileName(item.name, item.version));
     const { failed, output } = await new Promise<{
@@ -306,7 +339,7 @@ export async function publish(options: Options): Promise<void> {
       throw new Error("npm refused an upload. Its reason is above.");
     if (held) throw new Error(held);
     if (open.some(({ name }) => states.get(name)!.startsWith("held back")))
-      throw new Error("npm does not show a version that is needed. See above.");
+      throw new Error("A package was held back. The reason is above.");
 
     // npm checks every new version before it shows it, usually for about five minutes.
     const end = Date.now() + patience;
@@ -318,17 +351,19 @@ export async function publish(options: Options): Promise<void> {
       await Promise.all(
         missing.map(async (item) => {
           try {
-            if (await isShown(item)) set(item.name, "published");
+            if (!(await isShown(item))) return;
+            if (withProvenance.has(item.name)) set(item.name, "published");
+            else trouble = " It is there, but without its provenance.";
           } catch (error) {
             if (error instanceof OtherContents) throw error;
-            trouble = ` Last trouble: ${String(error)}`;
+            trouble = ` Last trouble: ${String(error)}.`;
           }
         }),
       );
       if (open.every(({ name }) => states.get(name) === "published")) break;
       if (Date.now() >= end)
         throw new Error(
-          `npm took an upload, but did not show it in time.${trouble} Start the release again later.`,
+          `npm took an upload, but did not show it in time.${trouble} Start a new release later.`,
         );
       await sleep(pause);
     }
@@ -344,6 +379,11 @@ if (import.meta.main) {
       folder,
       list: readList(),
       commit: need("GITHUB_SHA"),
+      attempt: need("GITHUB_RUN_ATTEMPT"),
+      checked: {
+        attempt: need("CHECK_ATTEMPT"),
+        time: Number(need("CHECK_TIME")),
+      },
       github: thisRepository(),
       registry: REGISTRY,
       limit: 15_000,
@@ -354,7 +394,7 @@ if (import.meta.main) {
     });
   } catch (error) {
     process.stdout.write(
-      `STOPPED: ${error instanceof Error ? error.message : String(error)}\nStarting the release again is safe: nothing is uploaded twice.\n`,
+      `STOPPED: ${error instanceof Error ? error.message : String(error)}\nA new release goes on from here: nothing is uploaded twice.\n`,
     );
     process.exit(1);
   }

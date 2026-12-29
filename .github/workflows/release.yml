@@ -20,12 +20,16 @@ jobs:
   # Everything that somebody would otherwise look at before a release: the stop switch, the commit, its
   # full runs, the reader's approval and the version numbers. It can only read.
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: read
       contents: read
       pull-requests: read
+    outputs:
+      attempt: ${{ steps.check.outputs.attempt }}
+      time: ${{ steps.check.outputs.time }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -35,6 +39,7 @@ jobs:
           node-version: "26.15.1"
           package-manager-cache: false
       - name: may this commit be released?
+        id: check
         env:
           COMMIT: ${{ inputs.commit }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -43,6 +48,7 @@ jobs:
   # Runs the code of this repository and of its dependencies, so it gets no right to publish.
   pack:
     needs: check
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -74,7 +80,8 @@ jobs:
   # scripts and the list come from the approved commit. The files come from the job above, so they are
   # compared again. Whether somebody has to approve this job is a setting of the environment.
   publish:
-    needs: pack
+    needs: [check, pack]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # Up to 30 minutes for each group of packages, usually about five.
     timeout-minutes: 350
@@ -86,9 +93,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: |
-            tooling/release
-            packages/kernel/src
+          sparse-checkout: tooling/release
       # This Node brings npm 11.21.3. Trusted publishing needs 11.5.1 or newer.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -108,11 +113,14 @@ jobs:
       - name: publish
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CHECK_ATTEMPT: ${{ needs.check.outputs.attempt }}
+          CHECK_TIME: ${{ needs.check.outputs.time }}
         run: node tooling/release/publish.ts "$RUNNER_TEMP/packages"
 
   # Installs the new versions as a stranger does.
   install:
     needs: publish
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions: {}
@@ -120,9 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: |
-            tooling/release
-            packages/kernel/src
+          sparse-checkout: tooling/release
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "26.15.1"

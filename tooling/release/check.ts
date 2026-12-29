@@ -2,7 +2,7 @@
 // rights, and nothing is built or published if one answer is no.
 //
 //   COMMIT=<full id> node tooling/release/check.ts
-import { readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   type GitHub,
@@ -29,14 +29,24 @@ export interface Options {
   sha: string;
   ref: string;
   ownerId: number;
+  /** Which attempt of this run it is. GitHub counts them. */
+  attempt: string;
   list: Release[];
   registry: string;
   /** The checkout of the commit. */
   root: string;
   say: (line: string) => void;
+  /** Gets what the job that publishes has to know about this check. */
+  handOn: (text: string) => void;
 }
 
-const APPROVAL = /^Approved for release: ([0-9a-f]{40})$/;
+const APPROVAL =
+  /^Approved for release: ([0-9a-f]{40}), read by (\p{L}{2}[\p{L}\p{N} .-]{0,58})$/u;
+
+/** The words of a name, to compare names: "Codex 5.1" and "codex" share one. */
+function wordsOf(name: string): string[] {
+  return name.toLowerCase().match(/\p{L}{2,}/gu) ?? [];
+}
 
 interface WorkflowRun {
   run_number: number;
@@ -46,13 +56,22 @@ interface WorkflowRun {
 
 export async function check(options: Options): Promise<void> {
   const { github, commit, sha, ref, ownerId, list, registry, root } = options;
-  const { say } = options;
+  const { attempt, say, handOn } = options;
+  const start = Date.now();
   const ask = (page: string): Promise<unknown> => askGitHub(github, page);
+  const askAll = async <T>(page: string): Promise<T[]> => {
+    const all: T[] = [];
+    for (let number = 1; ; number += 1) {
+      const part = (await ask(`${page}?per_page=100&page=${number}`)) as T[];
+      all.push(...part);
+      if (part.length < 100) return all;
+    }
+  };
 
   const stopped = await whyStopped(github);
   if (stopped) throw new Error(stopped);
 
-  // 1. The approved commit, on main and from main.
+  // 1. The approved commit, the newest one on main and from main.
   if (!/^[0-9a-f]{40}$/.test(commit))
     throw new Error("Give the full id of the approved commit.");
   if (ref !== "refs/heads/main")
@@ -62,15 +81,18 @@ export async function check(options: Options): Promise<void> {
   const compared = (await ask(`compare/${commit}...main`)) as
     | { status: string }
     | undefined;
-  if (compared?.status !== "identical" && compared?.status !== "ahead")
-    throw new Error(`${commit} is not on main.`);
-  say("The commit is on main, and it is the approved one.");
+  if (compared?.status !== "identical")
+    throw new Error(`${commit} is not the newest commit on main.`);
+  say("The commit is the newest one on main, and it is the approved one.");
 
-  // 2. Every full run on exactly this commit is finished, and the newest one is green.
+  // 2. Every full run on exactly this commit is finished, and the newest one is green. Only runs that
+  // the push to main started count: a run by hand can leave out jobs.
   for (const workflow of ["ci", "security"]) {
-    const { workflow_runs: runs } = (await ask(
-      `actions/workflows/${workflow}.yml/runs?branch=main&head_sha=${commit}&per_page=100`,
-    )) as { workflow_runs: WorkflowRun[] };
+    const { total_count: count, workflow_runs: runs } = (await ask(
+      `actions/workflows/${workflow}.yml/runs?branch=main&event=push&head_sha=${commit}&per_page=100`,
+    )) as { total_count: number; workflow_runs: WorkflowRun[] };
+    if (count > runs.length)
+      throw new Error(`"${workflow}" has too many runs on ${commit}.`);
     const newest = [...runs].sort((a, b) => b.run_number - a.run_number)[0];
     if (
       newest?.conclusion !== "success" ||
@@ -80,7 +102,7 @@ export async function check(options: Options): Promise<void> {
     say(`"${workflow}" is green on this commit.`);
   }
 
-  // 3. A pull request brought it, and an outside reader approved the same files there.
+  // 3. A pull request brought it, and there it says that somebody read the same files who wrote none of it.
   const pulls = (await ask(`commits/${commit}/pulls`)) as {
     number: number;
     merged_at: string | null;
@@ -100,38 +122,66 @@ export async function check(options: Options): Promise<void> {
       | undefined;
     return found?.tree.sha;
   };
-  const read: string[] = [];
-  for (let page = 1; ; page += 1) {
-    const comments = (await ask(
-      `issues/${pull.number}/comments?per_page=100&page=${page}`,
-    )) as { user: { id: number } | null; body: string }[];
-    // Everybody can comment in a public repository. Only the owner's login counts.
-    for (const { user, body } of comments)
-      if (user?.id === ownerId)
-        for (const line of body.split(/\r?\n/)) {
-          const id = APPROVAL.exec(line.trim())?.[1];
-          if (id) read.push(id);
-        }
-    if (comments.length < 100) break;
-  }
-  if (read.length === 0)
+  // Everybody can comment in a public repository. Only the owner's login counts.
+  const comments = await askAll<{ user: { id: number } | null; body: string }>(
+    `issues/${pull.number}/comments`,
+  );
+  const approvals = comments
+    .filter(({ user }) => user?.id === ownerId)
+    .flatMap(({ body }) => body.split(/\r?\n/))
+    .flatMap((line) => {
+      const [, id, reader] = APPROVAL.exec(line.trim()) ?? [];
+      return id && reader ? [{ id, reader }] : [];
+    });
+  if (approvals.length === 0)
     throw new Error(`Pull request ${pull.number} has no approval by a reader.`);
   const tree = await treeOf(commit);
-  let approved: string | undefined;
-  for (const id of read)
-    if (tree !== undefined && (await treeOf(id)) === tree) approved = id;
-  if (!approved)
+  const same: typeof approvals = [];
+  for (const approval of approvals)
+    if (tree !== undefined && (await treeOf(approval.id)) === tree)
+      same.push(approval);
+  if (same.length === 0)
     throw new Error(
       `The reader of pull request ${pull.number} read other files than those of ${commit}.`,
     );
-  say(`Pull request ${pull.number}: a reader approved ${approved}.`);
+  const commits = await askAll<{
+    commit: { author: { name: string } | null; message: string };
+  }>(`pulls/${pull.number}/commits`);
+  // GitHub shows no more than 250.
+  if (commits.length === 0 || commits.length >= 250)
+    throw new Error(
+      `GitHub does not show all commits of pull request ${pull.number}.`,
+    );
+  const authors = new Set(
+    commits
+      .flatMap(({ commit: { author, message } }) => [
+        author?.name ?? "",
+        ...Array.from(
+          message.matchAll(/^co-authored-by:([^<\n]*)/gim),
+          ([, name]) => name!,
+        ),
+      ])
+      .flatMap(wordsOf),
+  );
+  const outside = same.find(
+    ({ reader }) => !wordsOf(reader).some((word) => authors.has(word)),
+  );
+  if (!outside)
+    throw new Error(
+      `${same[0]!.reader} wrote a part of pull request ${pull.number}. Somebody else has to read it.`,
+    );
+  say(
+    `Pull request ${pull.number} says that ${outside.reader} read ${outside.id}.`,
+  );
 
   // 4. The version numbers say honestly how much changes.
   const pending = readdirSync(join(root, ".changeset"))
     .filter((file) => file.endsWith(".md"))
     .map((file) => readFileSync(join(root, ".changeset", file), "utf8"));
   for (const { name, version, change } of list) {
-    if (pending.some((text) => text.split(/^---$/m)[1]?.includes(`"${name}"`)))
+    // The names stand between the first two lines of dashes, with or without quotes.
+    const itself = new RegExp(`${name}(?![\\w.-])`);
+    if (pending.some((text) => itself.test(text.split(/^---$/m)[1] ?? "")))
       throw new Error(
         `${name} has a changeset that is not in its version yet. Raise the versions first.`,
       );
@@ -139,7 +189,7 @@ export async function check(options: Options): Promise<void> {
       | { versions: Record<string, unknown> }
       | undefined;
     const before = Object.keys(page?.versions ?? {})
-      .filter((one) => isAbove(version, one))
+      .filter((one) => !one.includes("-") && isAbove(version, one))
       .reduce((a, b) => (a !== "" && isAbove(a, b) ? a : b), "");
     if (before === "")
       throw new Error(
@@ -154,6 +204,7 @@ export async function check(options: Options): Promise<void> {
       );
     say(`${name}: ${before} to ${version}, ${size}`);
   }
+  handOn(`attempt=${attempt}\ntime=${start}\n`);
 }
 
 if (import.meta.main) {
@@ -164,10 +215,12 @@ if (import.meta.main) {
       sha: need("GITHUB_SHA"),
       ref: need("GITHUB_REF"),
       ownerId: Number(need("GITHUB_REPOSITORY_OWNER_ID")),
+      attempt: need("GITHUB_RUN_ATTEMPT"),
       list: readList(),
       registry: REGISTRY,
       root: need("GITHUB_WORKSPACE"),
       say: (line) => process.stdout.write(`${line}\n`),
+      handOn: (text) => appendFileSync(need("GITHUB_OUTPUT"), text),
     });
   } catch (error) {
     process.stdout.write(

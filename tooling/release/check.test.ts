@@ -23,12 +23,19 @@ const run = (run_number: number, conclusion: string | null): object => ({
   conclusion,
 });
 const comment = (id: number, body: string): object => ({ user: { id }, body });
-const approval = (id: string): string =>
-  `Read by another maker.\r\nApproved for release: ${id}\r\nNo findings.`;
+const approval = (id: string, reader = "Codex"): string =>
+  `Read by another maker.\r\nApproved for release: ${id}, read by ${reader}\r\nNo findings.`;
+const written = (name: string, message = "feat: x"): object => ({
+  commit: { author: { name }, message },
+});
 
 const SWITCH = "actions/workflows/release.yml";
 const runsOf = (name: string): string =>
-  `actions/workflows/${name}.yml/runs?branch=main&head_sha=${MAIN}&per_page=100`;
+  `actions/workflows/${name}.yml/runs?branch=main&event=push&head_sha=${MAIN}&per_page=100`;
+const runs = (...workflow_runs: object[]): object => ({
+  total_count: workflow_runs.length,
+  workflow_runs,
+});
 const PULLS = `commits/${MAIN}/pulls`;
 const pull = {
   number: 7,
@@ -39,6 +46,10 @@ const pull = {
 const comments = (page: number): string =>
   `issues/7/comments?per_page=100&page=${page}`;
 const COMMENTS = comments(1);
+const commits = (page: number): string =>
+  `pulls/7/commits?per_page=100&page=${page}`;
+const CLAUDE =
+  "feat: x\n\nText.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@example.com>";
 
 /** Ask `check` about a commit for which everything is right, except for what a case changes. */
 async function ask(
@@ -49,10 +60,11 @@ async function ask(
   const answers: Record<string, unknown> = {
     [`repos/o/r/${SWITCH}`]: { state: "active" },
     [`repos/o/r/compare/${MAIN}...main`]: { status: "identical" },
-    [`repos/o/r/${runsOf("ci")}`]: { workflow_runs: [run(1, "success")] },
-    [`repos/o/r/${runsOf("security")}`]: { workflow_runs: [run(1, "success")] },
+    [`repos/o/r/${runsOf("ci")}`]: runs(run(1, "success")),
+    [`repos/o/r/${runsOf("security")}`]: runs(run(1, "success")),
     [`repos/o/r/${PULLS}`]: [pull],
     [`repos/o/r/${COMMENTS}`]: [comment(OWNER, approval(READ))],
+    [`repos/o/r/${commits(1)}`]: [written("Ada Example", CLAUDE)],
     [`repos/o/r/git/commits/${MAIN}`]: { tree: { sha: "files" } },
     [`repos/o/r/git/commits/${READ}`]: { tree: { sha: "files" } },
     [`repos/o/r/git/commits/${OTHER}`]: { tree: { sha: "other files" } },
@@ -90,7 +102,9 @@ async function ask(
       list: [entry("0.3.0", "minor")],
       registry: url,
       root,
+      attempt: "3",
       say: (line) => said.push(line),
+      handOn: (text) => said.push(text),
       ...changes,
     });
     return said.join("\n");
@@ -116,12 +130,14 @@ function entry(
 describe("check", () => {
   test("lets a commit through for which everything is right", async () => {
     const said = await ask();
-    expect(said).toContain(`Pull request 7: a reader approved ${READ}.`);
+    expect(said).toContain(`Pull request 7 says that Codex read ${READ}.`);
     expect(said).toContain(`${A}: 0.2.3 to 0.3.0, minor`);
-    // A main that has moved on, and an approval on the second page of comments.
+    // What the job that publishes gets to know.
+    const [, time] = /^attempt=3\ntime=(\d+)\n$/m.exec(said) ?? [];
+    expect(Math.abs(Date.now() - Number(time))).toBeLessThan(30_000);
+    // An approval on the second page of comments.
     const many = Array.from({ length: 100 }, () => comment(2, "Hello"));
     const later = await ask({
-      [`compare/${MAIN}...main`]: { status: "ahead" },
       [COMMENTS]: many,
       [comments(2)]: [comment(OWNER, approval(READ))],
     });
@@ -134,21 +150,22 @@ describe("check", () => {
     expect(await ask({ [SWITCH]: 500 })).toContain("could not be read");
   });
 
-  test("only the given commit, on main and from main", async () => {
+  test("only the given commit, the newest on main and from main", async () => {
     const sha = OTHER;
     expect(await ask({}, { sha })).toContain("not on the approved");
     expect(await ask({}, { commit: "main" })).toContain("full id");
     const ref = "refs/heads/open/x";
     expect(await ask({}, { ref })).toContain("from main only");
-    for (const status of ["behind", "diverged"])
+    // `ahead`: it is on main, but main has moved on.
+    for (const status of ["ahead", "behind", "diverged"])
       expect(await ask({ [`compare/${MAIN}...main`]: { status } })).toContain(
-        "is not on main",
+        "is not the newest commit on main",
       );
   });
 
   test("`ci` and `security` are finished and green on this commit", async () => {
     for (const name of ["ci", "security"])
-      for (const workflow_runs of [
+      for (const some of [
         [],
         [run(1, "failure")],
         [run(1, "cancelled")],
@@ -157,13 +174,14 @@ describe("check", () => {
         [run(1, "success"), run(2, "failure")],
         [run(2, "success"), run(1, null)],
       ])
-        expect(await ask({ [runsOf(name)]: { workflow_runs } })).toContain(
+        expect(await ask({ [runsOf(name)]: runs(...some) })).toContain(
           `"${name}" is not finished and green`,
         );
-    const workflow_runs = [run(1, "failure"), run(2, "success")];
-    expect(await ask({ [runsOf("ci")]: { workflow_runs } })).toContain(
-      '"ci" is green',
-    );
+    const again = runs(run(1, "failure"), run(2, "success"));
+    expect(await ask({ [runsOf("ci")]: again })).toContain('"ci" is green');
+    // Not all of them fit on the page.
+    const many = { ...runs(run(2, "success")), total_count: 101 };
+    expect(await ask({ [runsOf("ci")]: many })).toContain("too many runs");
   });
 
   test("a merged pull request brought the commit", async () => {
@@ -179,8 +197,11 @@ describe("check", () => {
   test("a reader approved the same files, with the owner's login", async () => {
     for (const body of [
       "Looks good.",
-      `Approved for release: ${READ.slice(1)}`,
-      `Not yet: Approved for release: ${READ}`,
+      `Approved for release: ${READ.slice(1)}, read by Codex`,
+      `Not yet: Approved for release: ${READ}, read by Codex`,
+      // Without a name, or with the words of the instruction.
+      `Approved for release: ${READ}`,
+      `Approved for release: ${READ}, read by <name>`,
     ])
       expect(await ask({ [COMMENTS]: [comment(OWNER, body)] })).toContain(
         "has no approval by a reader",
@@ -191,6 +212,32 @@ describe("check", () => {
     expect(await ask({ [COMMENTS]: old })).toContain("read other files");
     const gone = [comment(OWNER, approval("d".repeat(40)))];
     expect(await ask({ [COMMENTS]: gone })).toContain("read other files");
+  });
+
+  test("whoever wrote a part of the pull request is no outside reader", async () => {
+    const by = (reader: string, ...authors: object[]): Promise<string> =>
+      ask({
+        [COMMENTS]: [comment(OWNER, approval(READ, reader))],
+        ...(authors.length > 0 && { [commits(1)]: authors }),
+      });
+    for (const reader of ["Claude", "claude", "Claude Sonnet", "Ada", "Opus"])
+      expect(await by(reader)).toContain(`${reader} wrote a part of`);
+    expect(await by("Grace Example")).toContain("wrote a part of");
+    expect(await by("Grace Other")).toContain("says that Grace Other read");
+    const codex = written("Ada", "fix: y\n\nco-authored-by: Codex <x@y.z>");
+    expect(await by("Codex", written("Ada"), codex)).toContain("wrote a part");
+    // A second reader who is from outside is enough.
+    const both = `${approval(READ, "Claude")}\n${approval(READ, "Gemini")}`;
+    expect(await ask({ [COMMENTS]: [comment(OWNER, both)] })).toContain(
+      "says that Gemini read",
+    );
+    // The second page counts too, and GitHub shows no more than 250 commits.
+    const page = Array.from({ length: 100 }, () => written("Ada"));
+    const more = { [commits(1)]: page, [commits(2)]: [codex] };
+    expect(await ask(more)).toContain("Codex wrote a part");
+    const all = { ...more, [commits(2)]: page, [commits(3)]: page.slice(50) };
+    expect(await ask(all)).toContain("does not show all commits");
+    expect(await ask({ [commits(1)]: [] })).toContain("not show all commits");
   });
 
   test("a version step is as large as the largest change that is named", async () => {
@@ -209,14 +256,20 @@ describe("check", () => {
     const old = `## 0.3.0\n\n- New.\n\n${text.replace("0.3.0", "0.2.3")}`;
     const files = { "packages/a/CHANGELOG.md": old };
     expect(await ask({}, {}, files)).toContain("0.2.3 to 0.3.0, minor");
+    // A pre-release on npm is not what users have.
+    const early = { versions: { "0.2.3": {}, "0.3.0-rc.1": {} } };
+    const major = { list: [entry("0.3.0", "major")] };
+    expect(await ask({ [A]: early }, major)).toContain("0.2.3 to 0.3.0, major");
   });
 
   test("a changeset that waits stops its package", async () => {
     const waiting = (name: string): Record<string, string> => ({
-      ".changeset/x.md": `---\n"${name}": patch\n---\n\nText about "${A}".\n`,
+      ".changeset/x.md": `---\n"@caisson-sh/z": major\n${name}: patch\n---\n\nText about "${A}".\n`,
     });
-    expect(await ask({}, {}, waiting(A))).toContain("not in its version yet");
-    expect(await ask({}, {}, waiting(`${A}b`))).not.toContain("STOPPED");
+    for (const name of [`"${A}"`, `'${A}'`, A, ` "${A}" `])
+      expect(await ask({}, {}, waiting(name))).toContain("not in its version");
+    for (const name of [`"${A}b"`, `'${A}-b'`])
+      expect(await ask({}, {}, waiting(name))).not.toContain("STOPPED");
   });
 
   test("a package or version that npm cannot compare stops", async () => {
@@ -290,10 +343,19 @@ describe("the workflow", () => {
   const path = join(import.meta.dir, "../../.github/workflows/release.yml");
   const text = readFileSync(path, "utf8");
   interface Job {
-    needs?: string;
+    if?: string;
+    needs?: string | string[];
     environment?: string;
     permissions: object;
-    steps: { name?: string; uses?: string; run?: string; with?: object }[];
+    outputs?: object;
+    steps: {
+      id?: string;
+      name?: string;
+      uses?: string;
+      run?: string;
+      with?: Record<string, unknown>;
+      env?: object;
+    }[];
   }
   const workflow = Bun.YAML.parse(text) as {
     on: Record<string, unknown>;
@@ -315,7 +377,44 @@ describe("the workflow", () => {
     expect(publish!.permissions).toEqual({ "id-token": "write" });
     expect(install!.permissions).toEqual({});
     expect(publish!.environment).toBe("npm");
-    expect([pack!.needs, publish!.needs]).toEqual(["check", "pack"]);
+    expect(pack!.needs).toBe("check");
+    expect(publish!.needs).toEqual(["check", "pack"]);
+    for (const job of Object.values(workflow.jobs))
+      expect(job.if).toBe("github.ref == 'refs/heads/main'");
+  });
+
+  test("`publish` gets to know which check it relies on", () => {
+    const { check, publish } = workflow.jobs;
+    const { id, run: line } = check!.steps.at(-1)!;
+    expect([id, line]).toEqual(["check", "node tooling/release/check.ts"]);
+    expect(check!.outputs).toEqual({
+      attempt: "${{ steps.check.outputs.attempt }}",
+      time: "${{ steps.check.outputs.time }}",
+    });
+    expect(publish!.steps.at(-1)!.env).toMatchObject({
+      CHECK_ATTEMPT: "${{ needs.check.outputs.attempt }}",
+      CHECK_TIME: "${{ needs.check.outputs.time }}",
+    });
+  });
+
+  test("no code of a package runs next to the right to publish", () => {
+    for (const name of ["publish", "install"])
+      expect(workflow.jobs[name]!.steps[0]!.with!["sparse-checkout"]).toBe(
+        "tooling/release",
+      );
+    const seen = new Set<string>();
+    const follow = (file: string): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const code = readFileSync(join(import.meta.dir, file), "utf8");
+      for (const [, from] of code.matchAll(/(?:from|import\()\s*"([^"]+)"/g))
+        if (!from!.startsWith("node:")) {
+          expect(from).toMatch(/^\.\/[a-z-]+\.ts$/);
+          follow(from!.slice(2));
+        }
+    };
+    for (const file of ["publish.ts", "install.ts"]) follow(file);
+    expect(seen).toContain("fetch-with-timeout.ts");
   });
 
   test("no secret, no cache, and every action by its full commit", () => {

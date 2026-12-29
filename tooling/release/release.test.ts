@@ -10,7 +10,21 @@ import { type Release, checksums, fileName } from "./list";
 import { groupsOf, hasItAlready } from "./publish";
 
 const TMP = mkdtempSync(join(tmpdir(), "release-test-"));
-afterAll(() => rmSync(TMP, { recursive: true, force: true }));
+
+/** The runs that have not ended yet. Each one is a process group of its own, with the npm that it starts. */
+const running = new Set<number>();
+function end(pid: number): void {
+  running.delete(pid);
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // Nothing of it is left.
+  }
+}
+afterAll(() => {
+  for (const pid of running) end(pid);
+  rmSync(TMP, { recursive: true, force: true });
+});
 
 const A = "@caisson-sh/a";
 const B = "@caisson-sh/b";
@@ -21,6 +35,7 @@ interface Stored {
   integrity: string;
   /** Uploaded, but still being checked by npm until this time. */
   shownAt: number;
+  provenance: boolean;
 }
 
 /** The parts of npm's registry that a release uses, and the stop switch on GitHub. */
@@ -32,6 +47,8 @@ class Registry {
   uploads: string[] = [];
   /** npm's own check of a new version takes this long. */
   checkTime = 300;
+  /** Uploads get a statement about where they were built. */
+  signs = true;
   /** The state of the release workflow. */
   state = "active";
   /** Answer a request in another way than npm would. */
@@ -47,9 +64,10 @@ class Registry {
   });
   url = `http://127.0.0.1:${this.server.port}`;
 
+  /** Published by hand, some time ago. */
   has(name: string, latest: string, integrity = "sha512-old"): void {
     const versions = this.packages.get(name)?.versions ?? new Map();
-    versions.set(latest, { integrity, shownAt: 0 });
+    versions.set(latest, { integrity, shownAt: 0, provenance: false });
     this.packages.set(name, { latest, versions });
   }
 
@@ -77,10 +95,10 @@ class Registry {
       ([, { shownAt }]) => shownAt <= Date.now(),
     );
     const pages = Object.fromEntries(
-      shown.map(([v, { integrity }]) => [
-        v,
-        { name, version: v, dist: { integrity } },
-      ]),
+      shown.map(([v, { integrity, provenance }]) => {
+        const attestations = provenance ? { provenance: {} } : undefined;
+        return [v, { name, version: v, dist: { integrity, attestations } }];
+      }),
     );
     if (version)
       return pages[version]
@@ -123,6 +141,7 @@ class Registry {
     found.versions.set(version, {
       integrity: `sha512-${hash.digest("base64")}`,
       shownAt: Date.now() + this.checkTime,
+      provenance: this.signs,
     });
     found.latest = body["dist-tags"].latest ?? found.latest;
     this.uploads.push(`${name}@${version}`);
@@ -171,12 +190,16 @@ interface Run {
   done: Promise<{ code: number | null; output: string; summary: string }>;
 }
 
-/** Run the upload in Node, as in the workflow. */
+/**
+ * Run the upload in Node, as in the workflow. It is ended after `mostMs`: a case lasts 60 seconds at most,
+ * and must leave no run behind.
+ */
 function release(
   registry: Registry,
   { folder, list }: ReturnType<typeof packed>,
   changes: object = {},
   path = process.env.PATH,
+  mostMs = 45_000,
 ): Run {
   const home = mkdtempSync(join(TMP, "home-"));
   const summary = join(home, "summary");
@@ -185,6 +208,8 @@ function release(
     folder,
     list,
     commit: COMMIT,
+    attempt: "1",
+    checked: { attempt: "1", time: Date.now() },
     github: { api: registry.url, repository: "o/r", token: "t" },
     registry: registry.url,
     // Provenance goes into a public log, so only the case with a made-up npm asks for it.
@@ -211,14 +236,20 @@ function release(
       npm_config_fetch_retries: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
+    detached: true, // a process group of its own
   });
+  const pid = child.pid!;
+  running.add(pid);
+  const timer = setTimeout(() => end(pid), mostMs);
   let output = "";
   child.stdout!.on("data", (data) => (output += data));
   child.stderr!.on("data", (data) => (output += data));
   const done = new Promise<Awaited<Run["done"]>>((resolve) =>
-    child.on("close", (code) =>
-      resolve({ code, output, summary: readFileSync(summary, "utf8") }),
-    ),
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      end(pid);
+      resolve({ code, output, summary: readFileSync(summary, "utf8") });
+    }),
   );
   return { child, done };
 }
@@ -272,7 +303,7 @@ describe.concurrent("publish", () => {
     ]);
     const third = await release(registry, files).done;
     expect(third.code).toBe(0);
-    expect(third.summary.match(/was on npm already/g)).toHaveLength(3);
+    expect(third.summary.match(/was on npm already \| yes/g)).toHaveLength(3);
     expect(third.summary).toContain(`\n${A} 1.1.0 ${COMMIT} What is new`);
     expect(registry.uploads).toHaveLength(3);
   }, 60_000);
@@ -324,6 +355,109 @@ describe.concurrent("publish", () => {
     expect(code).toBe(1);
     expect(output).toContain("could not be read, so nothing goes out");
     expect(registry.uploads).toEqual([]);
+  }, 60_000);
+
+  test("a late answer does not turn the stop switch on again", async () => {
+    const others = [1, 2, 3, 4, 5, 6, 7].map((n) => `@caisson-sh/other-${n}`);
+    const registry = new Registry();
+    for (const name of others) registry.has(name, "1.0.0");
+    let reads = 0;
+    registry.trouble = async (_, path) => {
+      if (!path.startsWith("repos/")) return undefined;
+      reads += 1;
+      // The first read is the one at the start. The second is quick and says off. The others were asked
+      // together with it, and answer late.
+      if (reads === 2) return Response.json({ state: "disabled_manually" });
+      if (reads > 2) await Bun.sleep(500);
+      return Response.json({ state: "active" });
+    };
+    const files = packed(
+      others.map((name): (typeof CHAIN)[number] => [name, "1.1.0"]),
+    );
+    const { code, output, summary } = await release(registry, files).done;
+    expect(code).toBe(1);
+    expect(output).toContain("Publishing is switched off");
+    expect(registry.uploads).toEqual([]);
+    expect(summary.match(/held back by the stop switch/g)).toHaveLength(7);
+  }, 60_000);
+
+  test("a job that is started again needs a new check", async () => {
+    const now = Date.now();
+    for (const changes of [
+      { attempt: "2" },
+      { checked: { attempt: "1", time: now - 6 * 60 * 60_000 } },
+      { checked: { attempt: "1", time: "no time" } },
+    ]) {
+      const registry = before();
+      const files = packed(CHAIN);
+      const { code, output } = await release(registry, files, changes).done;
+      expect(code).toBe(1);
+      expect(output).toContain("Start a new release.");
+      expect(output).not.toContain("not uploaded");
+      expect(registry.uploads).toEqual([]);
+    }
+    const checked = { attempt: "1", time: now - 5 * 60 * 60_000 };
+    const files = packed([[A, "1.1.0"]]);
+    expect((await release(before(), files, { checked }).done).code).toBe(0);
+  }, 60_000);
+
+  test("without provenance an upload does not count as published", async () => {
+    const registry = before();
+    registry.signs = false;
+    const files = packed(CHAIN);
+    const run = await release(registry, files, { patience: 1_500 }).done;
+    expect(run.code).toBe(1);
+    expect(run.output).toContain("without its provenance");
+    expect(registry.uploads).toEqual([`${A}@1.1.0`]);
+    expect(run.summary).not.toContain(COMMIT);
+  }, 60_000);
+
+  test("a version that was published by hand is named so, and stops nothing", async () => {
+    const registry = before();
+    const files = packed(CHAIN);
+    const { integrity } = files.list.find(({ name }) => name === A)!;
+    registry.has(A, "1.1.0", integrity);
+    const { code, summary } = await release(registry, files).done;
+    expect(code).toBe(0);
+    expect(summary).toContain(
+      `| ${A} | 1.1.0 | was on npm already, published by hand |  |`,
+    );
+    expect(summary).toContain(`| ${B} | 3.0.1 | published | yes |`);
+    expect(registry.uploads).toHaveLength(2);
+  }, 60_000);
+
+  test("asks for `latest` again before each upload", async () => {
+    // While the first package goes up, something happens to the second.
+    const happens: ((registry: Registry) => void)[] = [
+      (registry) => registry.has(B, "3.1.0"),
+      (registry) => {
+        registry.trouble = (_, path) =>
+          path === `-/package/${B}/dist-tags`
+            ? new Response("", { status: 503 })
+            : undefined;
+      },
+      (registry) => registry.packages.delete(B),
+    ];
+    const reasons = ["is not above 3.1.0", "answered 503", "does not know"];
+    await Promise.all(
+      happens.map(async (happen, i) => {
+        const registry = before();
+        registry.trouble = (method, path) => {
+          if (method === "PUT" && path === A) happen(registry);
+          return undefined;
+        };
+        const files = packed(CHAIN);
+        const { code, output, summary } = await release(registry, files).done;
+        expect(code).toBe(1);
+        expect(output).toMatch(new RegExp(`${B}: .*${reasons[i]}`));
+        expect(output).toContain("A package was held back.");
+        expect(summary).toContain(`| ${B} | 3.0.1 | held back, because of the`);
+        expect([...registry.uploads].sort()).toEqual([
+          `${A}@1.1.0`,
+          `${C}@2.0.0`,
+        ]);
+      }),
+    );
   }, 60_000);
 
   test("asks npm for provenance, and never for a tag", async () => {
@@ -439,7 +573,7 @@ describe.concurrent("publish", () => {
         expect(output).toMatch(
           new RegExp(`other-6 needs ${A}@1.1.0: .*${reasons[i]}`),
         );
-        expect(output).toContain("npm does not show a version that is needed");
+        expect(output).toContain("A package was held back.");
         expect(summary).toContain("| @caisson-sh/other-6 | 1.1.0 | held back,");
         expect(registry.uploads).toHaveLength(6);
         expect(registry.uploads).not.toContain("@caisson-sh/other-6@1.1.0");
@@ -484,14 +618,27 @@ describe.concurrent("publish", () => {
     const silent = before();
     silent.trouble = (_, path) =>
       path === `${B}/3.0.1` ? new Promise(() => {}) : undefined;
-    const [one, two] = await Promise.all([
+    // It begins to answer, and stops halfway.
+    const half = before();
+    half.trouble = (_, path) =>
+      path === `${B}/3.0.1`
+        ? new Response(
+            new ReadableStream({
+              start: (stream) => stream.enqueue("{"),
+            }),
+          )
+        : undefined;
+    const [one, two, three] = await Promise.all([
       release(error, packed(CHAIN)).done,
       release(silent, packed(CHAIN), { limit: 1_000 }).done,
+      release(half, packed(CHAIN), { limit: 1_000 }).done,
     ]);
-    expect([one.code, two.code]).toEqual([1, 1]);
+    expect([one.code, two.code, three.code]).toEqual([1, 1, 1]);
     expect(one.output).toContain("npm answered 503");
     expect(two.output).toContain("aborted");
-    expect([...error.uploads, ...silent.uploads]).toEqual([]);
+    expect(three.output).toContain("aborted");
+    for (const { uploads } of [error, silent, half])
+      expect(uploads).toEqual([]);
   }, 60_000);
 
   test("an error of npm while waiting does not stop the release", async () => {
@@ -544,6 +691,33 @@ describe.concurrent("publish", () => {
     expect(registry.uploads).toEqual([]);
   }, 60_000);
 });
+
+test("a run that takes too long is ended, and its npm too", async () => {
+  const folder = mkdtempSync(join(TMP, "npm-"));
+  const note = join(folder, "pid");
+  // Stands in for an npm that never ends.
+  writeFileSync(
+    join(folder, "npm"),
+    `#!/bin/sh\necho $$ > "${note}"\nexec sleep 90\n`,
+    { mode: 0o755 },
+  );
+  const path = `${folder}:${process.env.PATH}`;
+  const files = packed([[A, "1.1.0"]]);
+  const run = await release(before(), files, {}, path, 3_000).done;
+  expect(run.code).toBe(null);
+  const npm = Number(readFileSync(note, "utf8"));
+  expect(npm).toBeGreaterThan(1);
+  // Signal 0 only asks whether it is there. The system needs a moment to clear it away.
+  const isThere = (): boolean => {
+    try {
+      return process.kill(npm, 0);
+    } catch {
+      return false;
+    }
+  };
+  for (let left = 100; left > 0 && isThere(); left -= 1) await Bun.sleep(20);
+  expect(isThere()).toBe(false);
+}, 60_000);
 
 test("a circle of needs is an error", () => {
   const circle = new Map([

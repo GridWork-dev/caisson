@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "../../packages/kernel/src/fetch.ts";
+import { fetchWithTimeout } from "./fetch-with-timeout.ts";
 
 export const REGISTRY = "https://registry.npmjs.org";
 
@@ -16,10 +16,10 @@ export async function askNpm(
   const response = await fetchWithTimeout(
     `${registry}/${page}`,
     { headers: { accept: "application/json", "cache-control": "no-cache" } },
-    { timeoutMs },
+    timeoutMs,
   );
   if (response.status === 404) return undefined;
   if (!response.ok)
     throw new Error(`npm answered ${response.status} for ${page}`);
-  return response.json();
+  return JSON.parse(response.text) as unknown;
 }

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "../../packages/kernel/src/fetch.ts";
+import { fetchWithTimeout } from "./fetch-with-timeout.ts";
 
 export interface GitHub {
   api: string;
@@ -37,12 +37,12 @@ export async function askGitHub(
         "cache-control": "no-cache",
       },
     },
-    { timeoutMs: 15_000 },
+    15_000,
   );
   if (response.status === 404) return undefined;
   if (!response.ok)
     throw new Error(`GitHub answered ${response.status} for ${page}`);
-  return response.json();
+  return JSON.parse(response.text) as unknown;
 }
 
 /**
