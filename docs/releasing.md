@@ -33,7 +33,10 @@ To switch it on again: `gh workflow enable release.yml --repo GridWork-dev/caiss
 
 ## A release
 
-1. Raise the versions with `bun tooling/scripts/version-packages.ts`, which uses the changesets.
+1. Raise the versions with `bun tooling/scripts/version-packages.ts`, which uses the changesets. In the same pull
+   request correct three places for each package that goes out: the heading in its `CHANGELOG.md` and the status in
+   its `README.md` no longer say "not released yet", and the main [README](../README.md#what-is-on-npm) lists it as
+   published.
 2. In a fresh clone of that branch, build and write the list:
 
    ```sh

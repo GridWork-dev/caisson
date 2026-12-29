@@ -45,6 +45,20 @@ function packOne(name: string): Packed {
   execFileSync("chmod", ["-R", "u=rwX,go=rX", ...files], { cwd: found.dir });
   const path = pack(found.dir, found.pkg, folder);
   const { version } = found.pkg;
+  // What is on npm stays there for ever, so both pages have to be right about this version.
+  const read = (file: string): string =>
+    execFileSync("tar", ["-xOzf", path, `package/${file}`], {
+      encoding: "utf8",
+    });
+  const heading = read("CHANGELOG.md")
+    .split(/\r?\n/)
+    .find((line) => line.startsWith("## ") && line.split(" ")[1] === version);
+  if (heading === undefined || /not released/i.test(heading))
+    throw new Error(
+      `${name}: its CHANGELOG.md needs the heading "## ${version}". It has ${heading ?? "none for this version"}.`,
+    );
+  if (/not\s+released\s+yet/i.test(read("README.md")))
+    throw new Error(`${name}: its README.md still says "not released yet".`);
   const sums = checksums(path);
   renameSync(path, join(folder, fileName(name, version)));
   return { version, ...sums };
