@@ -1,0 +1,156 @@
+/* Dialog — native <dialog>; modal (centered) + drawer (edge sheet) via [data-variant]/[data-side].
+ * Values via --cs-* only. */
+.cs-dialog {
+  padding: 0;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-bg);
+  color: var(--cs-fg);
+  box-shadow: var(--cs-shadow-md);
+  max-width: min(32rem, calc(100vw - var(--cs-space-6)));
+  width: 100%;
+}
+
+.cs-dialog::backdrop {
+  background: var(--cs-scrim);
+}
+
+/* Drawer — pin to an edge, full height, taller reach. */
+.cs-dialog[data-variant="drawer"] {
+  border-radius: 0;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  max-width: min(26rem, calc(100vw - var(--cs-space-6)));
+}
+
+.cs-dialog[data-variant="drawer"][data-side="right"] {
+  margin-left: auto;
+}
+
+.cs-dialog[data-variant="drawer"][data-side="left"] {
+  margin-right: auto;
+}
+
+/* Top — a full-width sheet capped to content height instead of a full-height side column. */
+.cs-dialog[data-variant="drawer"][data-side="top"] {
+  height: auto;
+  max-height: calc(100vh - var(--cs-space-6) * 2);
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: auto;
+}
+
+/* Authored slide-down for the top drawer.
+ * @starting-style + `transition-behavior: allow-discrete` animate the top-layer <dialog> across
+ * display/overlay; transform + opacity only. This base rule is the EXIT (a token faster); [open] is
+ * the ENTER. Scoped to the top drawer so modal dialogs, side drawers, and the cart (own CSS) are
+ * untouched. Reduced motion: base.css zeroes durations on the element, and [open] restores
+ * transform/opacity, so the panel is never stuck hidden; the ::backdrop guard below covers the
+ * pseudo base.css's `*` reset can't reach. */
+.cs-dialog[data-variant="drawer"][data-side="top"] {
+  opacity: 0;
+  transform: translateY(-1rem);
+  transition:
+    opacity var(--cs-duration-fast) var(--cs-ease-out),
+    transform var(--cs-duration-fast) var(--cs-ease-out),
+    overlay var(--cs-duration-fast) allow-discrete,
+    display var(--cs-duration-fast) allow-discrete;
+}
+
+.cs-dialog[data-variant="drawer"][data-side="top"][open] {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--cs-duration-base) var(--cs-ease-out),
+    transform var(--cs-duration-base) var(--cs-ease-out),
+    overlay var(--cs-duration-base) allow-discrete,
+    display var(--cs-duration-base) allow-discrete;
+}
+
+@starting-style {
+  .cs-dialog[data-variant="drawer"][data-side="top"][open] {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+
+.cs-dialog[data-variant="drawer"][data-side="top"]::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--cs-duration-fast) var(--cs-ease-out),
+    overlay var(--cs-duration-fast) allow-discrete,
+    display var(--cs-duration-fast) allow-discrete;
+}
+
+.cs-dialog[data-variant="drawer"][data-side="top"][open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--cs-duration-base) var(--cs-ease-out),
+    overlay var(--cs-duration-base) allow-discrete,
+    display var(--cs-duration-base) allow-discrete;
+}
+
+@starting-style {
+  .cs-dialog[data-variant="drawer"][data-side="top"][open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-dialog[data-variant="drawer"][data-side="top"],
+  .cs-dialog[data-variant="drawer"][data-side="top"]::backdrop {
+    transition-duration: 0.01ms;
+  }
+}
+
+.cs-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.cs-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-4);
+  padding: var(--cs-space-4) var(--cs-space-5);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.cs-dialog__title {
+  font-size: var(--cs-text-lg);
+  font-weight: var(--cs-weight-semibold);
+}
+
+.cs-dialog__close {
+  display: inline-flex;
+  padding: var(--cs-space-1);
+  border: 0;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: var(--cs-fg-muted);
+  cursor: pointer;
+}
+
+.cs-dialog__close:hover {
+  background: var(--cs-surface-1);
+  color: var(--cs-fg);
+}
+
+.cs-dialog__close:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 2px;
+}
+
+.cs-dialog__body {
+  padding: var(--cs-space-5);
+  overflow-y: auto;
+}
+
+@media (forced-colors: active) {
+  .cs-dialog {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@caisson-sh/migrate",
+  "version": "0.3.0",
+  "description": "The base migration assembler + runner: reads each selected package's on-disk migrations/NNNN_*.sql, merges them via the kernel into ONE renumbered sequence + single schema_version ledger, emits the generated-app file set, and applies the sequence forward-only through an injected runner port. Owned here so @caisson-sh/cli and @caisson-sh/compliance import it, never copy it.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GridWork-dev/caisson.git",
+    "directory": "packages/migrate"
+  },
+  "files": [
+    "dist",
+    "src",
+    "manifest.ts",
+    "CHANGELOG.md",
+    "!dist/**/*.test.*",
+    "!dist/**/*.stories.*",
+    "!dist/**/__golden__",
+    "!dist/**/__fixtures__",
+    "!src/**/*.test.*",
+    "!src/**/*.stories.*",
+    "!src/**/__golden__",
+    "!src/**/__fixtures__",
+    "!src/**/__snapshots__"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./pg": {
+      "bun": "./src/pg-applier.ts",
+      "types": "./dist/pg-applier.d.ts",
+      "default": "./dist/pg-applier.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tscn -p tsconfig.json",
+    "lint": "oxlint src",
+    "test": "bun test --timeout 60000 ./src"
+  },
+  "dependencies": {
+    "@caisson-sh/kernel": "workspace:*"
+  },
+  "devDependencies": {
+    "@caisson-sh/testing": "workspace:*",
+    "@caisson-sh/tsconfig": "workspace:*",
+    "@types/pg": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "pg": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  }
+}

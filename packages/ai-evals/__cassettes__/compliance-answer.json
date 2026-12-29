@@ -1,0 +1,25 @@
+{
+  "eval": "compliance-answer",
+  "scorer": "faithfulness",
+  "model": "none: verdicts written by hand as an example",
+  "responses": {
+    "cc6.1-logical-access": {
+      "verdict": "pass",
+      "score": 1,
+      "rationale": "Written by hand, not by a model. The answer repeats the context: only signed-in, permitted users and services reach the data. It adds nothing.",
+      "requestHash": "1133ba9e5d38ae17589a1b3de43e43954e1fc362265597c408091e0c8a250bc3"
+    },
+    "cc7.2-monitoring": {
+      "verdict": "pass",
+      "score": 1,
+      "rationale": "Written by hand, not by a model. The answer names both parts of the context, looking for odd behaviour and deciding whether security is affected. It adds nothing.",
+      "requestHash": "03757b1d856f5cc08df0b48b52f3c388a07bda0e778bf8cef15e6974d829a620"
+    },
+    "cc6.3-least-privilege": {
+      "verdict": "pass",
+      "score": 1,
+      "rationale": "Written by hand, not by a model. The answer keeps both parts of the context: rights as the job needs them, and updated or removed when the job changes or ends. It adds nothing.",
+      "requestHash": "6737d65d99695f0a3527158f399c5d4be766cd5c1b3e054b5460112e67726ecd"
+    }
+  }
+}

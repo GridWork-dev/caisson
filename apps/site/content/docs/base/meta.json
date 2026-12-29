@@ -1,0 +1,24 @@
+{
+  "title": "Packages",
+  "pages": [
+    "index",
+    "auth",
+    "tenancy-rls",
+    "billing",
+    "ai-config",
+    "mcp-server",
+    "ui",
+    "jobs",
+    "email",
+    "kernel",
+    "ds-manifest",
+    "migrate",
+    "observability",
+    "rate-limit",
+    "registry-schema",
+    "---Platform---",
+    "org-controls",
+    "billing-orchestration",
+    "ui-pro"
+  ]
+}

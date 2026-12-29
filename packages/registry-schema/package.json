@@ -1,0 +1,51 @@
+{
+  "name": "@caisson-sh/registry-schema",
+  "version": "0.7.0",
+  "description": "Open registry contract: module-manifest schema + index schema + catalog helpers + feature-tags. zod/fs-only. @caisson-sh/cli builds its module catalog with this schema.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GridWork-dev/caisson.git",
+    "directory": "packages/registry-schema"
+  },
+  "files": [
+    "dist",
+    "src",
+    "manifest.ts",
+    "CHANGELOG.md",
+    "!dist/**/*.test.*",
+    "!dist/**/*.stories.*",
+    "!dist/**/__golden__",
+    "!dist/**/__fixtures__",
+    "!src/**/*.test.*",
+    "!src/**/*.stories.*",
+    "!src/**/__golden__",
+    "!src/**/__fixtures__",
+    "!src/**/__snapshots__"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tscn -p tsconfig.json",
+    "lint": "oxlint src",
+    "test": "bun test --timeout 60000 ./src"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@caisson-sh/testing": "workspace:*",
+    "@caisson-sh/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

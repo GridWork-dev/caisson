@@ -1,0 +1,11 @@
+node_modules/
+.next/
+*.log
+.DS_Store
+.env*
+!.env.example
+*.pem
+*.key
+.npmrc
+.dev.vars
+*.tsbuildinfo

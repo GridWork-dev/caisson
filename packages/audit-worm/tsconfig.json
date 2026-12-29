@@ -1,0 +1,9 @@
+{
+  "extends": "@caisson-sh/tsconfig/base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src"],
+  "exclude": ["src/ui", "**/dist", "**/node_modules"]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@caisson-sh/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The strict tsconfig that every package extends, and the tscn command, which runs the native TypeScript 7 compiler.",
+  "bin": {
+    "tscn": "./bin/tscn.ts"
+  },
+  "files": [
+    "base.json",
+    "bin"
+  ],
+  "exports": {
+    "./base.json": "./base.json"
+  },
+  "dependencies": {
+    "tsc-native": "npm:typescript@7.0.2"
+  }
+}

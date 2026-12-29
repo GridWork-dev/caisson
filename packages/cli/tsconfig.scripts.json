@@ -1,0 +1,7 @@
+{
+  "extends": "@caisson-sh/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["scripts"]
+}

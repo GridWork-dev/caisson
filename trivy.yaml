@@ -1,0 +1,2 @@
+# trivy reads this file on its own, but not .trivyignore.yaml, which holds the reasoned exceptions.
+ignorefile: .trivyignore.yaml

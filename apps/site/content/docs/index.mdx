@@ -1,0 +1,39 @@
+---
+title: Caisson documentation
+description: Compliance-grade infrastructure for regulated SaaS, the manual.
+---
+
+Caisson is a composable monorepo library: a shared base substrate plus five module families
+(Compliance, AI-Production, Local-first, Agentic-Dev, Provenance; Everything is the full catalog)
+and a `create-caisson` generator. All 47 packages are Apache-2.0 and install from public npm. Module
+families are compositions of the same packages, never forks.
+
+These docs are the manual: how each package works, how to compose it, and the contract it upholds.
+
+## Start here
+
+- **[Getting started](/docs/getting-started)**: install the base, wire a tenant, and run the
+  standards gate.
+- **Base substrate**: `auth`, `tenancy-rls`, `billing`, `credits`, `kernel`, and the rest of the
+  table-stakes core, framed under the differentiators.
+- **Compliance**: `compliance`: the config-as-code module registry and the signed evidence-pack
+  generator.
+- **Provenance**: `signing-primitive`, `audit-worm`, `field-crypto`: the fail-closed data layer
+  and per-tenant evidence signing.
+
+## What &ldquo;fail-closed by construction&rdquo; means
+
+The checks are part of the packages and tested there:
+
+- **Tenancy**: Postgres row-level security with FORCE. A query with no tenant context returns
+  nothing.
+- **Evidence**: S3 Object-Lock WORM. Evidence is locked until its retention date. In the default
+  GOVERNANCE mode a principal with the bypass permission can still remove it; COMPLIANCE mode
+  closes that path.
+- **Audit**: an append-only SHA-256 chain. `verify` finds a changed, reordered or cut entry when
+  it checks the chain against its anchor in WORM storage.
+
+<Callout title="Agent-readable">
+  Every page is available as raw markdown for your AI agent, see
+  [`/llms.txt`](/llms.txt) and [`/llms-full.txt`](/llms-full.txt).
+</Callout>

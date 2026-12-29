@@ -1,0 +1,175 @@
+name: ci
+# Every pull request and every push to main. The last job, `ci`, passes only when every job above it
+# passed (`native-ext` runs on main only). The integration tests use PGlite, an in-process Postgres,
+# so nothing here needs Docker, a database service or a secret.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: "ci-${{ github.event.pull_request.number || github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The standards gate and the module-boundary checks.
+  standards-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # dependency-cruiser needs Node >= 22; the runner image ships Node 20.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - name: standards gate (licenses, down-only deps, declarations, manifest agreement)
+        run: bun run standards
+      - name: oxlint import boundaries (provider SDKs)
+        run: bun run lint:repo
+      # oxlint reports nothing when a JS plugin fails to load; three fixtures must each still
+      # produce a finding.
+      - name: lint canary
+        run: bun run lint:canary
+      - name: dependency-cruiser graph boundaries
+        run: bun tooling/standards-gate/src/dependency-graph-guard.ts
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # turbo still hashes every task's inputs on a cache hit; it only skips unchanged work.
+      TURBO_CACHE_DIR: .turbo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - name: cache turbo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-turbo-
+      - run: bun install --frozen-lockfile
+      - name: format
+        run: bun run format:check
+      # `bun run check`, inline so CI can halve turbo's fan-out: the tree runs many in-process
+      # PGlite instances and several Next builds, which starve each other at full concurrency.
+      - name: build, lint, typecheck, test, standards gate
+        run: bunx turbo run build lint typecheck test --no-daemon --concurrency=50% --continue=dependencies-successful && bun run gate
+      # Test files outside any workspace package, which turbo never runs.
+      - name: tests outside the workspaces
+        run: bun test ./tools/demo-excerpts ./tooling/scripts
+      - name: deterministic evals against their committed baselines
+        run: bunx turbo run eval --no-daemon
+      - name: tokens.css is a byte-identical rebuild of the TS tokens
+        run: |
+          bun run packages/ui/scripts/gen-tokens-css.ts
+          git diff --exit-code packages/ui/styles/tokens.css
+      - name: component manifest is a byte-identical rebuild of the UI source
+        run: bun run --filter @caisson-sh/ui check:manifest
+      # Every package packs, no packed manifest keeps a workspace: range, and the compiled files can
+      # be loaded by Node.
+      - name: pack every published package
+        run: bun tooling/scripts/pack-packages.ts
+
+  # NIST OSCAL v1.2.2 conformance through oscal-cli (Java), which the check job does not install.
+  # Schema-only validation: constraint checks resolve published import URLs.
+  oscal-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: install oscal-cli (Maven Central distribution)
+        run: |
+          V=3.2.0
+          curl -fsSL "https://repo1.maven.org/maven2/dev/metaschema/oscal/oscal-cli-enhanced/$V/oscal-cli-enhanced-$V-oscal-cli.zip" -o /tmp/oscal-cli.zip
+          mkdir -p "$HOME/oscal-cli"
+          unzip -oq /tmp/oscal-cli.zip -d "$HOME/oscal-cli"
+          echo "$HOME/oscal-cli/bin" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - name: JSON to XML to validate round-trip (SAR + POA&M)
+        run: |
+          oscal-cli --version
+          cd packages/oscal-spine && bun test src/evidence/oscal-export-xml.test.ts
+      - name: generate and validate the caisson OSCAL catalog
+        run: |
+          cd packages/frameworks-pack
+          bun run scripts/gen-catalog-for-ci.ts /tmp/caisson-catalog.oscal.json
+          oscal-cli validate --disable-constraint-validation /tmp/caisson-catalog.oscal.json
+      - name: validate the vendored NIST SP 800-53 rev5 catalog (corruption check)
+        run: oscal-cli validate --disable-constraint-validation packages/oscal-spine/src/vendor/nist-800-53-rev5-catalog.json
+      - name: generate and validate the ISO/IEC 27001:2022 Statement of Applicability
+        run: |
+          cd packages/frameworks-pack
+          bun run scripts/gen-iso27001-soa-for-ci.ts /tmp/caisson-iso27001-soa.oscal.json
+          oscal-cli validate --disable-constraint-validation /tmp/caisson-iso27001-soa.oscal.json
+
+  # local-store loads a platform-specific sqlite-vec extension (.so on Linux, .dylib on macOS).
+  # The check job covers Linux on every PR; this matrix adds macOS on main.
+  native-ext:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      # Apple's system SQLite disables extension loading; store.ts uses Homebrew's.
+      - name: ensure extension-capable SQLite (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          [ -f "$(brew --prefix 2>/dev/null)/opt/sqlite/lib/libsqlite3.dylib" ] || brew install sqlite
+      - name: local-store native sqlite-vec extension on ${{ matrix.platform }}
+        run: bun test packages/local-store/src
+
+  # Playwright over a production build of the site on this commit.
+  site-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      # From apps/site so bunx resolves the pinned playwright, whose browser revision the tests use.
+      - name: install playwright chromium
+        working-directory: apps/site
+        run: bunx playwright install --with-deps chromium
+      - name: site end-to-end suite
+        run: bunx turbo run test:e2e --filter=@caisson-sh/site --no-daemon
+
+  # The single required status check.
+  ci:
+    if: always()
+    needs: [standards-gate, check, oscal-conformance, native-ext, site-e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job passed (native-ext is skipped on pull requests)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -c 'to_entries | map({(.key): .value.result}) | add'
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or (.key == "native-ext" and .value.result == "skipped"))' > /dev/null

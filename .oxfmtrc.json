@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // Prettier's defaults, written out: oxfmt's own default line width is wider. oxfmt also reads
+  // `.prettierignore`, which holds the generated and byte-exact files. The patterns below keep the
+  // formatter to TypeScript, JavaScript, JSON, CSS and Markdown.
+  "ignorePatterns": [
+    "**/*.mdx",
+    "**/*.html",
+    "**/*.htm",
+    "**/*.yml",
+    "**/*.yaml",
+    "**/*.toml",
+    "**/*.graphql",
+    "**/*.gql",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.hbs"
+  ],
+  "printWidth": 80,
+  "tabWidth": 2,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "bracketSpacing": true,
+  "proseWrap": "preserve",
+  "endOfLine": "lf"
+}

@@ -1,0 +1,19 @@
+{
+  "title": "Documentation",
+  "root": true,
+  "pages": [
+    "index",
+    "getting-started",
+    "---Base substrate---",
+    "base",
+    "---Module families---",
+    "compliance",
+    "ai-production",
+    "local-first",
+    "agentic-dev",
+    "provenance",
+    "everything",
+    "---Tooling---",
+    "cli"
+  ]
+}

@@ -1,0 +1,92 @@
+---
+title: frameworks-pack
+description: Control catalogs for SOC 2, HIPAA Security, and the EU AI Act, crosswalked to each framework's requirement ids.
+---
+
+`@caisson-sh/frameworks-pack` ships a typed, Zod-strict canonical-control model plus three
+control packs, SOC 2 Trust Services Criteria, HIPAA Security, and the EU AI
+Act, with every control crosswalked to the external framework's requirement ids.
+
+Authorship and sources: the SOC 2, PCI DSS, and ISO 27001 summaries are written in Caisson's own
+plain words with bare requirement-id citations (`CC6.1`, `Req 10.2.1`, `A.8.15`), never copied
+from the proprietary standards. HIPAA Security Rule (45 CFR Part 164, Subpart C), the EU AI Act
+(Regulation (EU) 2024/1689), and GDPR (Regulation (EU) 2016/679) are public laws and regulations
+free to reuse; those packs summarize their public text alongside CFR and article citations.
+
+## Install
+
+```bash
+bun add @caisson-sh/frameworks-pack
+```
+
+## What it does
+
+- **Canonical control model**: `defineControl` / `defineFramework` builders validate a
+  control set at author time and fail closed on the first violation (duplicate id, empty
+  statement, malformed crosswalk reference).
+- **Three framework packs**: `soc2Tsc`, `hipaaSecurity`, `euAiAct`: pre-built, validated
+  `Framework` catalogs, each control mapped to its external requirement id.
+- **Named-regime crosswalks**: `soc2Crosswalk`, `pciDssCrosswalk`, `gdprCrosswalk`,
+  `iso27001Crosswalk`, `nist80053Crosswalk` (and `regimeCrosswalks`, all five together): the
+  mapping from a regime's control id to the concrete Caisson package/mechanism that addresses it,
+  with a `claim` of either `"maps-to"` (domain overlap) or `"implements"` (proven by a live test
+  or CI artifact, and only ever used when a `proof` pointer backs it), and a required
+  `buyerResponsibility` column naming what stays outside Caisson's scope.
+
+## Quickstart
+
+```ts
+import { soc2Tsc, hipaaSecurity, euAiAct } from "@caisson-sh/frameworks-pack";
+
+// Each pack is a validated Framework: { id, title, version, description, controls[] }.
+for (const control of soc2Tsc.controls) {
+  console.log(
+    control.id,
+    control.crosswalk.map((c) => c.reference),
+  );
+}
+```
+
+Author your own control on top of the same model:
+
+```ts
+import { defineControl } from "@caisson-sh/frameworks-pack";
+
+const control = defineControl({
+  id: "ACCESS-CONTROL.MFA",
+  title: "Multi-factor authentication for privileged access",
+  family: "Access Control",
+  statement: "Privileged accounts require a second authentication factor.",
+  crosswalk: [{ framework: "SOC2-TSC", reference: "CC6.1" }],
+});
+```
+
+## Regime crosswalks
+
+```ts
+import { soc2Crosswalk, exportRegimeCrosswalk } from "@caisson-sh/frameworks-pack";
+
+// exportRegimeCrosswalk embeds the disclaimer block IN the returned artifact — a cold
+// reader opening the export never sees a mapping row without the scope language beside it.
+const artifact = exportRegimeCrosswalk(soc2Crosswalk);
+```
+
+<Callout type="info" title="Maps to, not certified by">
+  Every crosswalk row is `"maps-to"` unless a live repo test or CI artifact
+  proves the control, in which case it is `"implements"` with a `proof` pointer.
+  Neither claim is a certification, Caisson holds no SOC 2 report, no HIPAA
+  attestation, and no EU AI Act conformity assessment on itself. The
+  `buyerResponsibility` column on every row names what stays yours.
+</Callout>
+
+## Composition
+
+Depends on `@caisson-sh/kernel` plus `@caisson-sh/oscal-spine`, the OSCAL boundary it
+re-exports for source compatibility. The framework catalogs are consumed by
+`@caisson-sh/compliance-core`, which assembles the evidence pack; `oscal-spine` generates the
+machine-readable OSCAL artifacts against those control ids. All three are members of the
+Compliance family.
+
+## License
+
+Apache-2.0, part of the Compliance family, also installable on its own.

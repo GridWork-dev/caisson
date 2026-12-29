@@ -1,0 +1,53 @@
+{
+  "name": "@caisson-sh/site",
+  "version": "0.5.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3030",
+    "build": "next build && cp -R ../demos/out out/demos",
+    "lint": "oxlint .",
+    "typecheck": "fumadocs-mdx && next typegen && tscn -p tsconfig.json",
+    "test": "fumadocs-mdx && bun test --timeout 60000 ./lib ./components ./app",
+    "test:e2e": "bun test ./e2e"
+  },
+  "dependencies": {
+    "@caisson-sh/ai-meter": "workspace:*",
+    "@caisson-sh/audit-worm": "workspace:*",
+    "@caisson-sh/brand": "workspace:*",
+    "@caisson-sh/demo-registry": "workspace:*",
+    "@caisson-sh/kernel": "workspace:*",
+    "@caisson-sh/local-store": "workspace:*",
+    "@caisson-sh/prompt-registry": "workspace:*",
+    "@caisson-sh/ui": "workspace:*",
+    "@caisson-sh/ui-pro": "workspace:*",
+    "@fontsource-variable/hubot-sans": "^5.2.5",
+    "@fontsource-variable/martian-mono": "^5.2.5",
+    "@orama/orama": "^3.1.18",
+    "culori": "catalog:",
+    "fumadocs-core": "^16.12.1",
+    "fumadocs-mdx": "^15.0.13",
+    "fumadocs-ui": "^16.12.1",
+    "lucide-react": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "three": "^0.185.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@caisson-sh/testing": "workspace:*",
+    "@caisson-sh/tsconfig": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.1",
+    "@types/culori": "catalog:",
+    "@types/mdx": "^2.0.13",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@types/three": "^0.185.1",
+    "playwright": "^1.62.0",
+    "tailwindcss": "^4.3.1",
+    "typescript": "catalog:"
+  }
+}

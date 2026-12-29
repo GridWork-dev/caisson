@@ -1,0 +1,55 @@
+{
+  "name": "@caisson-sh/verify-pack",
+  "version": "0.2.6",
+  "description": "Out-of-band verifier for Caisson audit evidence packs: validates the signed complete-file manifest, pack seal, receipt chain, and per-row anchor signatures without trusting executable code from the pack.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GridWork-dev/caisson.git",
+    "directory": "packages/verify-pack"
+  },
+  "bin": {
+    "verify-pack": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "manifest.ts",
+    "CHANGELOG.md",
+    "!dist/**/*.test.*",
+    "!dist/**/*.stories.*",
+    "!dist/**/__golden__",
+    "!dist/**/__fixtures__",
+    "!src/**/*.test.*",
+    "!src/**/*.stories.*",
+    "!src/**/__golden__",
+    "!src/**/__fixtures__",
+    "!src/**/__snapshots__"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tscn -p tsconfig.json",
+    "lint": "oxlint src",
+    "test": "bun test --timeout 60000 ./src"
+  },
+  "dependencies": {
+    "@caisson-sh/kernel": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@caisson-sh/testing": "workspace:*",
+    "@caisson-sh/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

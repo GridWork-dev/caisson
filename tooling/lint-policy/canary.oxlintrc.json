@@ -1,0 +1,48 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  // The lint canary. Only tooling/scripts/lint-canary.ts uses this file.
+  //
+  // The canary lints files that break the rules on purpose, to prove that the plugins still load.
+  // The root config ignores those files, and an ignore cannot be lifted by extending a config, so
+  // this one stands alone. The canary also compares the plugin names and rule ids here with the root
+  // config, so the copy cannot go stale. Globs are relative to this folder.
+
+  "plugins": ["eslint"],
+  "categories": {},
+
+  "rules": {
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@ai-sdk/openai"],
+            "message": "Provider SDKs may only be imported by @caisson-sh/ai-config and @caisson-sh/ai-kit."
+          }
+        ]
+      }
+    ]
+  },
+
+  "overrides": [
+    {
+      // The local plugin file loads and its rule fires.
+      "files": ["__fixtures__/canary/**/*.tsx"],
+      "jsPlugins": [
+        { "name": "caisson-slop", "specifier": "./slop-plugin.js" }
+      ],
+      "rules": { "caisson-slop/no-slop": "error" }
+    },
+    {
+      // A plugin package from npm resolves and its rules fire.
+      "files": ["__fixtures__/canary/**/*.stories.tsx"],
+      "jsPlugins": [
+        { "name": "storybook", "specifier": "eslint-plugin-storybook" }
+      ],
+      "rules": {
+        "storybook/default-exports": "error",
+        "storybook/story-exports": "error"
+      }
+    }
+  ]
+}

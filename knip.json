@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {},
+    "tooling/*": {},
+    "tooling/standards-gate": {
+      "ignoreDependencies": ["zod"]
+    },
+    "packages/*": {},
+    "packages/billing-orchestration": {
+      "ignoreDependencies": ["playwright"]
+    },
+    "apps/*": {}
+  },
+  "ignore": ["examples/**", "**/dist/**", "**/*.d.ts", "**/CHANGELOG.md"]
+}

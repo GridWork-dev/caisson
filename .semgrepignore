@@ -1,0 +1,17 @@
+# This file replaces semgrep's default ignore list, so the defaults are repeated here.
+.git/
+node_modules/
+.turbo/
+dist/
+build/
+.next/
+out/
+coverage/
+*.min.js
+**/*.tsbuildinfo
+
+# Example apps stand alone, with their own dependencies and checks.
+examples/
+
+# The rule fixtures contain code that must be flagged. `semgrep test` reads them directly.
+tools/security/semgrep-rules/

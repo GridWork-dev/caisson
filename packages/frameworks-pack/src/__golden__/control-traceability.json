@@ -1,0 +1,6 @@
+{
+  "policyVersion": "policy-v1",
+  "framework": "soc2-tsc",
+  "catalogVersion": "2026.2",
+  "control": "AUDIT.IMMUTABLE-LOG"
+}

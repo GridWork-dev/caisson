@@ -1,0 +1,199 @@
+{
+  "component-definition": {
+    "uuid": "00000000-0000-4000-8000-000000000009",
+    "metadata": {
+      "title": "Caisson ISO/IEC 27001:2022 Statement of Applicability",
+      "last-modified": "2026-07-19T00:00:00.000Z",
+      "version": "2026.1",
+      "oscal-version": "1.2.2"
+    },
+    "components": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000010",
+        "type": "software",
+        "title": "Caisson technical-control mapping",
+        "description": "The Caisson technical mechanisms mapped against ISO/IEC 27001:2022 Annex A, expressed as an OSCAL Statement of Applicability.",
+        "control-implementations": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000011",
+            "source": "urn:caisson:crosswalk:iso-27001-annex-a",
+            "description": "Caisson technical-control crosswalk against ISO/IEC 27001:2022 Annex A.",
+            "implemented-requirements": [
+              {
+                "uuid": "00000000-0000-4000-8000-000000000001",
+                "control-id": "A.5.15",
+                "description": "Each person or program receives only the access decided in advance, covering physical locations as well as data.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "gap"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ACCESS-CONTROL.LOGICAL"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000002",
+                "control-id": "A.5.37",
+                "description": "Written operating guides let another team member run the systems reliably without guesswork.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "GOVERNANCE.DOCUMENTATION"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000003",
+                "control-id": "A.8.10",
+                "description": "Records have an end date: once past it, nothing readable remains, including copies on other media.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "DATA-PROTECTION.DISPOSAL"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000004",
+                "control-id": "A.8.15",
+                "description": "After an incident you can trace who did what because the record exists and nobody could alter it.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "AUDIT.IMMUTABLE-LOG"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000005",
+                "control-id": "A.8.16",
+                "description": "An attack in progress is spotted early because ongoing activity is compared against normal operation.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "SYSTEM-OPERATIONS.DETECTION"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000006",
+                "control-id": "A.8.24",
+                "description": "Encryption algorithms and key lifecycles follow a defined policy to keep sensitive data protected.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "DATA-PROTECTION.ENCRYPTION"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000007",
+                "control-id": "A.8.5",
+                "description": "Users and services must pass a reliable identity check before gaining access to protected features.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "applicable"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "ready"
+                  },
+                  {
+                    "name": "caisson-evidence-pointer",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "AUTHENTICATION.ENTITY"
+                  }
+                ]
+              },
+              {
+                "uuid": "00000000-0000-4000-8000-000000000008",
+                "control-id": "A.9.99",
+                "description": "No Caisson crosswalk row maps this control to a shipped technical mechanism; applicability is not resolved by this generator and remains the adopter's own ISMS scoping decision.",
+                "props": [
+                  {
+                    "name": "caisson-soa-applicability",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "unresolved"
+                  },
+                  {
+                    "name": "caisson-soa-status",
+                    "ns": "https://caisson.sh/ns/oscal",
+                    "value": "unresolved"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+/* apps/demos stylesheet — kit-first, same as apps/site: the reset, layout primitives, type
+ * utilities and elevation live in `@caisson-sh/ui/styles/base.css` (imported in layout.tsx before
+ * this file), and every kit component ships its own co-located CSS. This file holds only what an
+ * EMBED document needs that a full page does not. All values are --cs-* tokens. */
+
+/* The embed document is measured by its parent, which reads THIS element's box and sizes the
+ * iframe to it (apps/site/components/poke-embed.tsx). base.css's `min-height: 100dvh` would make
+ * that measurement a one-way ratchet: inside an iframe 100dvh IS the current iframe height, so
+ * the measured box could only ever grow, and a poke that gets shorter when you drive it would
+ * leave the frame stuck at its tallest past size with dead space under it. Releasing the floor
+ * here is what lets the measurement track content in both directions. */
+body {
+  min-height: 0;
+  /* Hubot Sans has a narrow space, which small text turns into no gap at all. */
+  word-spacing: 0.14em;
+}
+
+/* Form controls do not inherit word-spacing on their own. */
+button,
+input,
+select,
+textarea {
+  word-spacing: inherit;
+}
+
+/* One poke per document, flush to the frame: the parent sizes the iframe to this box, so any
+ * padding here would double the padding the slot already applies around it. */
+.embed {
+  display: block;
+  min-width: 0;
+}

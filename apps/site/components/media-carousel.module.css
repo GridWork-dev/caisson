@@ -1,0 +1,159 @@
+/* MediaCarousel — token-only, theme-aware by cascade. Structural rules that can't ride inline
+ * styles (absolute nav buttons, the dot row) live here. */
+
+.single {
+  display: grid;
+  gap: var(--cs-space-3);
+  min-width: 0;
+}
+
+.carousel {
+  display: grid;
+  gap: var(--cs-space-3);
+  min-width: 0;
+}
+
+/* min-width: 0 (here and above): as a grid/flex item the carousel must shrink to its container —
+ * a wide slide (a code pre, a diagram frame) must scroll inside its own surface, never expand the
+ * carousel past the dialog and push the nav arrows / page count out of view.
+ *
+ * max-height + .stageContent's own scroll: a bundle composition slide with many member chips
+ * (Compliance: 13, one column at mobile widths) can run well past a viewport's remaining height.
+ * `.nav`'s `top: 50%` centers against `.stage`'s own box — if that box just grows to fit content,
+ * the arrows drift down with it, past the visible portion of a scrolling ancestor (the preview
+ * dialog's `.cs-preview-body`) and land under its fixed footer, where `elementFromPoint` resolves
+ * to the footer instead of the arrow. Capping `.stage` and scrolling ONLY its content wrapper keeps
+ * `.nav`'s containing block a fixed, bounded size — the arrows stay put at its true visible center
+ * — while the full (never clipped) chip list still scrolls into view. Sized generously (not the
+ * tighter `.cs-terminal__body` code-region cap) so an ordinary live-component slide (~580px at
+ * mobile) isn't forced to scroll unnecessarily. */
+.stage {
+  position: relative;
+  min-width: 0;
+  max-height: min(70vh, 36rem);
+}
+
+.stage > * {
+  max-width: 100%;
+}
+
+.stageContent {
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* Prev/next controls — pinned to the stage edges, centered vertically. */
+.nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  background: color-mix(in oklab, var(--cs-surface-1) 85%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--cs-fg);
+  cursor: pointer;
+  transition:
+    border-color var(--cs-duration-fast) var(--cs-ease-out),
+    background var(--cs-duration-fast) var(--cs-ease-out);
+}
+
+.nav:hover {
+  border-color: var(--cs-border-strong);
+  background: var(--cs-surface-2);
+}
+
+.nav:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 2px;
+}
+
+/* 32px visual, 44px hit area. `.nav` is already `position: absolute`, a valid containing block for
+ * the pseudo-element — the same invisible centered pattern used across the sweep (marketplace
+ * compare, cart trigger, mobile-nav toggle). */
+.nav::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translate(-50%, -50%);
+}
+
+.nav svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.prev {
+  left: var(--cs-space-3);
+}
+
+.next {
+  right: var(--cs-space-3);
+}
+
+/* Reuse the one arrow glyph for both directions — mirror it for prev. */
+.flip {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-3);
+  flex-wrap: wrap;
+}
+
+.caption {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--cs-text-xs);
+  line-height: var(--cs-leading-snug);
+  color: var(--cs-fg-muted);
+}
+
+/* The dots + page count as one non-wrapping cluster — identical placement at every viewport. */
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-3);
+  flex: none;
+  margin-left: auto;
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-border-strong);
+  cursor: pointer;
+  transition: background var(--cs-duration-fast) var(--cs-ease-out);
+}
+
+.dotActive {
+  background: var(--cs-accent);
+}
+
+.count {
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  color: var(--cs-fg-muted);
+  white-space: nowrap;
+}

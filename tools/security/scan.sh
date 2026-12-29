@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Security scan of this repository: semgrep (our own rules and p/security-audit), trivy, osv-scanner
+# and trufflehog (verified secrets only). A tool that is not installed is skipped with a message; the
+# CI job installs all four first.
+#
+#   tools/security/scan.sh
+#
+# Settings: SEMGREP_PACKS (default "p/security-audit"; "" for offline), SEMGREP_JOBS,
+# SECURITY_OUT_DIR (where the reports go, default outside the repository).
+#
+# semgrep-core opens an io_uring queue at startup, which needs locked memory. Where RLIMIT_MEMLOCK
+# is small (8 MB on some hosts) it dies with "Cannot allocate memory io_uring_queue_init" and scans
+# ZERO files. SEMGREP_JOBS=1 does NOT help — the allocation happens before any parallelism. So the
+# driver pins EIO_BACKEND=posix unless the caller overrides it; results are identical, only the IO
+# strategy differs. Without it a local run is not "clean", it is dead, and anything that reads the
+# JSON without checking the exit code reads a false green.
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
+
+RC=0
+cd "$REPO"
+
+sast_semgrep() {
+  have semgrep || { skip "semgrep"; return; }
+  hr "SAST · semgrep (custom floor rules${SEMGREP_PACKS:+ + }${SEMGREP_PACKS-p/security-audit})"
+  local cfg=(--config tools/security/semgrep-rules/) pack
+  for pack in ${SEMGREP_PACKS-p/security-audit}; do cfg+=(--config "$pack"); done
+  SEMGREP_SEND_METRICS=off EIO_BACKEND="${EIO_BACKEND:-posix}" \
+    semgrep scan "${cfg[@]}" --metrics=off --error \
+    ${SEMGREP_JOBS:+-j "$SEMGREP_JOBS"} \
+    --sarif --output "$OUT_DIR/semgrep.sarif" . && ok "semgrep clean" || { RC=1; warn "semgrep findings → $OUT_DIR/semgrep.sarif"; }
+}
+
+sca_trivy() {
+  have trivy || { skip "trivy"; return; }
+  hr "SCA · trivy fs (vuln + secret + misconfig)"
+  # A tracked env file is the outcome that actually matters, and it is a git question, not a
+  # filesystem one. Checked here in its own right so the skip-globs below can never mute it.
+  local tracked_env
+  tracked_env="$(git -C "$REPO" ls-files -- '.env' '*/.env' '.env.local' '*/.env.local')"
+  if [[ -n "$tracked_env" ]]; then
+    RC=1
+    warn "env files are TRACKED in git — secrets must never be committed:"$'\n'"$tracked_env"
+  fi
+  # Scan what CI scans. dist/ and .next/ are build output and .env is gitignored, so a clean
+  # checkout has none of them. Scanning them locally reds the driver permanently on a developer machine,
+  # which teaches everyone to ignore rc — the same false-signal failure as a scan that crashes and
+  # reports zero findings, just inverted.
+  trivy fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH \
+    --skip-dirs '**/dist' --skip-dirs '**/.next' \
+    --skip-files '**/.env' --skip-files '**/.env.local' \
+    --exit-code 1 --format sarif --output "$OUT_DIR/trivy.sarif" . \
+    && ok "trivy clean" || { RC=1; warn "trivy findings → $OUT_DIR/trivy.sarif"; }
+}
+
+sca_osv() {
+  have osv-scanner || { skip "osv-scanner"; return; }
+  hr "SCA · osv-scanner (lockfiles incl. bun.lock)"
+  osv-scanner scan source -r --format sarif --output "$OUT_DIR/osv.sarif" . \
+    && ok "osv-scanner clean" || {
+      local c=$?
+      [[ $c -eq 127 ]] && warn "osv-scanner matched NO packages (exit 127) — config bug, not clean"
+      RC=1; warn "osv-scanner findings → $OUT_DIR/osv.sarif"
+    }
+}
+
+secrets_trufflehog() {
+  have trufflehog || { skip "trufflehog"; return; }
+  hr "Secrets · trufflehog (verified-only — live-confirmed creds)"
+  # --fail is mandatory: without it trufflehog exits 0 even WITH verified secrets found.
+  # --exclude-detectors=lob: the Lob detector "verifies" arbitrary test_-prefixed identifiers(test
+  # function names like test_welcome_... match Lob's key format and Lob's verification endpoint
+  # accepts them). This repo has no Lob account or integration, so a real Lob
+  # credential cannot be ours; excluding the detector is the root-cause fix rather than
+  # path-excluding every test directory. stderr is KEPT, not sent to /dev/null. A clean
+  # verified-only run writes ZERO bytes of JSON, so the success artifact and the artifact of a
+  # scanner that died on startup are the same empty file — and with stderr discarded there was no
+  # other signal either. Same class as the semgrep io_uring death documented at the top of this
+  # file: absence of findings and absence of a scan are indistinguishable unless something counts
+  # what was actually examined.
+  local err="$OUT_DIR/trufflehog.stderr"
+  trufflehog git "file://$REPO" --results=verified --fail --no-update \
+    --exclude-detectors=lob \
+    --json > "$OUT_DIR/trufflehog.json" 2>"$err"
+  local rc=$?
+  # trufflehog's own completion record, on stderr as structured JSON. Its `chunks` count is the
+  # proof the scan had a subject: a repo that scanned nothing reports zero, which is a dead run
+  # wearing a clean run's exit code.
+  # `|| chunks=""` is load-bearing, not defensive noise: _common.sh sets `-e` and `pipefail`, so on
+  # the no-match case this pipeline's exit 1 would abort the whole driver — killing the scan on
+  # precisely the input this guard exists to report. Measured: without it, the empty-stderr arm
+  # terminated the run silently, right after the assignment.
+  local chunks
+  chunks=$(grep -o '"chunks":[0-9]*' "$err" | tail -1 | cut -d: -f2) || chunks=""
+  if [ $rc -ne 0 ]; then
+    RC=1; warn "trufflehog verified secret(s) → $OUT_DIR/trufflehog.json"
+  elif [ -z "$chunks" ]; then
+    RC=1; warn "trufflehog exited 0 but never reported completion — treat as NOT scanned → $err"
+  elif [ "$chunks" -eq 0 ]; then
+    RC=1; warn "trufflehog scanned 0 chunks — a clean result over nothing → $err"
+  else
+    ok "trufflehog: no verified secrets ($chunks chunks scanned)"
+  fi
+}
+
+sast_semgrep
+sca_trivy
+sca_osv
+secrets_trufflehog
+
+hr "scan done, rc=$RC, reports in $OUT_DIR"
+exit $RC

@@ -1,0 +1,128 @@
+/* Dual-door hero — site-local composition. One umbrella frame, two doors: Compliance leads (accent
+ * identity), production is the secondary door. Values via --cs-* tokens only; theme-aware by
+ * cascade (no light/dark branching). */
+
+/* Hosts the ambient depth-fog lattice field behind the content. `isolate` scopes the z-order so the
+ * field (z-index:0) sits under the container (z-index:1); `overflow:hidden` clips the field to the
+ * hero section and seats the waterline at the bottom seam. */
+.heroShell {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.heroShell > :global(.cs-container) {
+  position: relative;
+  z-index: 1;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cs-space-5);
+  margin-top: var(--cs-space-10);
+}
+
+/* Stack to one column on tablet/below. minmax(0,1fr) so the single track may shrink below its
+ * content's min-content width (phone-width overflow guard). */
+@media (max-width: 48rem) {
+  .doors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface-1);
+  padding: var(--cs-space-8);
+}
+
+/* The lead (Compliance) door carries the accent identity. */
+.door[data-lead] {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-tint);
+  box-shadow: var(--cs-glow-accent);
+}
+
+.kicker {
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-sm);
+  font-weight: var(--cs-weight-medium);
+  letter-spacing: var(--cs-tracking-tight);
+  color: var(--cs-fg);
+}
+
+/* Door Morph: the lead door's chip carries the shared view-transition-name; navigating to
+ * /compliance morphs it into that page's hero eyebrow (Chromium-only). */
+.door[data-lead] span.chip {
+  view-transition-name: door-compliance;
+}
+
+/* Bolder standout chip: the door price/count chip reads as a headline stat, not a quiet footnote.
+ * `span.chip` (0,1,1) reliably wins over the kit's `.cs-chip` base (0,1,0) regardless of stylesheet
+ * order. */
+span.chip {
+  margin-top: var(--cs-space-4);
+  padding: var(--cs-space-2) var(--cs-space-4);
+  font-size: var(--cs-text-sm);
+  font-weight: var(--cs-weight-semibold);
+  letter-spacing: var(--cs-tracking-tight);
+}
+
+.claim {
+  margin-top: var(--cs-space-4);
+  color: var(--cs-fg-muted);
+  line-height: var(--cs-leading-relaxed);
+  max-width: 46ch;
+}
+
+/* Push the CTA to the card floor so the two doors' buttons align regardless of claim length. */
+.cta {
+  margin-top: auto;
+  padding-top: var(--cs-space-6);
+}
+
+/* Supporting honest-artifact strip below the doors: the real cross-tenant denial + the real install
+ * line. Two columns on desktop, stacked on mobile. `align-items: stretch` so the install column
+ * fills to the psql terminal's height (no large empty region). */
+.artifact {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--cs-space-5);
+  align-items: stretch;
+  margin-top: var(--cs-space-10);
+}
+
+/* The install column: the framed install line (matching the psql terminal's elevation) over a
+ * filled proof panel that absorbs the remaining height. */
+.artifactRight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-4);
+}
+
+/* Direct-child selector (`>`, not the descendant combinator) — the terminal frame keeps its natural
+ * height. The old `.artifactRight :first-child` leaked onto the first proof chip too, stretching it
+ * full-width; the panel below now owns the height fill. */
+.artifactRight > :first-child {
+  flex: none;
+}
+
+.artifactProof {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  padding: var(--cs-space-5);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface-1);
+}
+
+@media (max-width: 48rem) {
+  .artifact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

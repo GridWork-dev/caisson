@@ -1,0 +1,13 @@
+{
+  "title": "AI-Production",
+  "pages": [
+    "index",
+    "ai-kit",
+    "ai-meter",
+    "governed-agent-loop",
+    "ai-evals",
+    "guardrails",
+    "prompt-registry",
+    "credits"
+  ]
+}

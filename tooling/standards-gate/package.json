@@ -1,0 +1,26 @@
+{
+  "name": "@caisson-sh/standards-gate",
+  "version": "0.1.6",
+  "private": true,
+  "description": "Repository checks: licences of all dependencies, dependency direction between packages, package manifests, and tenant policies in SQL migrations.",
+  "bin": {
+    "caisson-gate": "./src/cli.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tscn -p tsconfig.json",
+    "lint": "oxlint src",
+    "test": "bun test --timeout 60000 ./src",
+    "gate": "bun run ./src/cli.ts"
+  },
+  "dependencies": {
+    "@caisson-sh/registry-schema": "workspace:*",
+    "@caisson-sh/tenancy-rls": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@caisson-sh/tsconfig": "workspace:*",
+    "dependency-cruiser": "^18.0.0",
+    "typescript": "^6.0.3"
+  }
+}

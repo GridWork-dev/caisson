@@ -1,0 +1,70 @@
+---
+title: Agentic-Dev
+description: The governed-agent kernel plus allowlisted execution, typed agent/skill/rule schema, a seven-act lifecycle FSM, a default-deny tool-exec gate, and local hybrid memory.
+---
+
+The **Agentic-Dev** family is the layer your own AI coding agent runs inside, not a layer that
+replaces your judgment with autonomy. Every agent, skill, and rule is a typed artifact; every act
+transition is a legal move on a state machine; every shell command an agent runs passes a
+default-deny gate. The kernel governs the loop, it does not hand the agent the keys.
+
+## What's in the family
+
+- **[agent-dev](/docs/agentic-dev/agent-dev)**: the edition composition — one
+  `createAgentDevEdition()` factory wiring agent-kernel, local hybrid memory, the tool-exec
+  gate, and a curated agent-runner slice behind the multi-harness emitter.
+- **[agent-kernel](/docs/agentic-dev/agent-kernel)**: the engine-neutral base: a Zod schema for
+  agent/skill/rule artifacts, a seven-act lifecycle FSM (spec through ship), allow/deny/mutate
+  governance guards, a hooks dispatcher, and an opt-in tamper-evident audit chain.
+- **[agent-runner](/docs/agentic-dev/agent-runner)**: spawns a headless coding agent in the
+  worktree you give it, with an environment built from scratch (your other keys are not passed on),
+  an auditable `.jsonl` transcript and a structured run report.
+- **[tool-exec](/docs/agentic-dev/tool-exec)**: the governed tool-call primitive: a default-deny
+  command allowlist, Zod-strict argv validation, and `execFile` arg-arrays only, an agent never
+  reaches a shell.
+- **[agent-trajectory](/docs/agentic-dev/agent-trajectory)**: the engine-neutral trajectory
+  contract — an append-only, replayable event log every governed run records into, with
+  digest-ref payload discipline and deterministic replay.
+- **[local-store](/docs/local-first/local-store)**: the hybrid vector + full-text local memory
+  an agent recalls over, shared with the Local-first family.
+
+## Install
+
+```bash
+bunx --package @caisson-sh/cli@latest create-caisson --name caisson-app --module <id@version>
+cd caisson-app
+bun install
+```
+
+Repeat `--module <id@version>` once per module you want. Every module installs from public npm,
+no token needed; see [Getting started](/docs/getting-started) for the full flag reference.
+
+## How it composes
+
+`agent-kernel`'s FSM is the spine every governed act moves through: a failed goal-backward verify
+reopens `plan` rather than advancing toward `ship`. `agent-runner` spawns the actual worker inside
+that governed loop, in the worktree you give it with an environment built from scratch rather than
+inherited. `tool-exec` runs only the commands on your allowlist, for tools you expose through it.
+The runner and the kernel do not call it for you, so a worker with its own shell is not limited by
+it. `local-store` gives the agent hybrid vector-plus-keyword recall that stays on the machine unless
+you wire an explicit egress.
+
+## Composing with the base
+
+`agent-kernel` imports no vendor SDK and runs no LLM: it is composition mechanism only. This
+family's packages build on it; the `create-caisson` generator and the MCP server do not use it.
+
+## License
+
+Every module here is Apache-2.0 and installs from public npm.
+
+## Related
+
+<Cards>
+  <Card title="Getting started" href="/docs/getting-started">
+    Install the base, wire a tenant, and run the standards gate.
+  </Card>
+  <Card title="Documentation home" href="/docs">
+    The full manual: every package, how to compose it, and the contract it upholds.
+  </Card>
+</Cards>

@@ -1,0 +1,15 @@
+**/.env
+**/.env.*
+**/.envrc
+**/.npmrc
+**/.dev.vars
+**/*.pem
+**/*.key
+**/id_rsa*
+**/id_dsa*
+**/id_ecdsa*
+**/id_ed25519*
+**/node_modules
+.git
+.next
+dist

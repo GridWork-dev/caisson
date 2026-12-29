@@ -1,0 +1,8 @@
+[test]
+# A bare `bun test` at the root would also find compiled copies of the tests and the example apps.
+pathIgnorePatterns = ["**/dist/**", "examples/**"]
+
+[install]
+# Do not install a package version that is younger than seven days: bad releases are usually found
+# and removed within that time.
+minimumReleaseAge = 604800

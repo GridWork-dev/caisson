@@ -1,0 +1,101 @@
+import "@caisson-sh/ui/styles/tokens.css";
+import "@caisson-sh/ui/styles/base.css";
+import "./global.css";
+// Registers the brand glyphs into the kit icon surface for the SERVER bundle graph (the
+// client graph is covered by the `@/components` barrel). Side-effect import — keep it.
+import "@/lib/register-brand-icons";
+
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { RootProvider } from "fumadocs-ui/provider/next";
+
+import SearchDialog from "@/components/search";
+import { fontStyle } from "@/lib/fonts";
+import { rootGraph, serializeJsonLd } from "@/lib/jsonld";
+import { SITE_URL } from "@/lib/metadata";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Caisson — Compliance-grade infrastructure for regulated SaaS",
+    template: "%s · Caisson",
+  },
+  description:
+    "Fail-closed Postgres RLS, S3 Object-Lock WORM, and an append-only audit chain — wired and tested before your first customer, not backfilled after your first audit.",
+  applicationName: "Caisson",
+  openGraph: {
+    type: "website",
+    siteName: "Caisson",
+    url: SITE_URL,
+    title: "Caisson — Compliance-grade infrastructure for regulated SaaS",
+    description: "Fail-closed by construction.",
+  },
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0d1216",
+  colorScheme: "dark light",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" style={fontStyle} suppressHydrationWarning>
+      <head>
+        {/* Self-hosted fonts (next/font, lib/fonts.ts) — no render-blocking Google <link>.
+            No-flash theme set, inlined (was externalized to /theme-init.js — that request bought
+            nothing: the CSP already carries 'unsafe-inline' on script-src, so dropping it was
+            never live; inlining removes one render-blocking request off the FCP path on every
+            route, same before-paint execution timing). `cs-js` gates the scroll-reveal so
+            content is never stuck hidden without JS (progressive enhancement): no class →
+            .cs-reveal renders fully visible. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `document.documentElement.classList.add("cs-js");
+try {
+  var t = localStorage.getItem("cs-theme");
+  if (t) document.documentElement.setAttribute("data-theme", t);
+} catch {
+  /* storage blocked — keep the default dark theme */
+}`,
+          }}
+        />
+        {/* Root @graph: the WebSite node, XSS-safe serialized. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(rootGraph) }}
+        />
+        {/* Speculation Rules: hover-eager prerender of nav targets — Chromium-only, ignored
+            elsewhere. Never the search index or the demos zone. Static JSON, no user input. */}
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              prerender: [
+                {
+                  where: {
+                    and: [
+                      { href_matches: "/*" },
+                      { not: { href_matches: ["/api/*", "/demos/*"] } },
+                    ],
+                  },
+                  eagerness: "moderate",
+                },
+              ],
+            }),
+          }}
+        />
+      </head>
+      <body>
+        <a href="#main-content" className="cs-skip-link">
+          Skip to content
+        </a>
+        {/* theme.enabled:false — Caisson owns the theme via data-theme + cs-theme;
+            fumadocs does not run a second next-themes manager. */}
+        <RootProvider theme={{ enabled: false }} search={{ SearchDialog }}>
+          {children}
+        </RootProvider>
+      </body>
+    </html>
+  );
+}

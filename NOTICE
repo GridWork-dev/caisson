@@ -1,0 +1,34 @@
+Caisson
+Copyright 2026 GridWork
+
+Licensed under the Apache License, Version 2.0. See LICENSE for the full text.
+
+The licence covers all code, including packages/brand. It does not cover the name "Caisson" or its
+logo: they stay reserved (section 6 of the licence).
+
+Third-party material in this repository:
+
+- packages/oscal-spine/src/vendor/nist-800-53-rev5-catalog.json
+  NIST SP 800-53 Rev. 5 catalog in OSCAL format, unchanged, from
+  https://github.com/usnistgov/oscal-content. A work of the U.S. Government, not subject to
+  copyright in the United States.
+
+- packages/frameworks-pack/src/crosswalks/regimes.ts
+  The pairing of ISO/IEC 27001 control numbers with NIST SP 800-53 controls starts from the NIST
+  OLIR mapping (csrc.nist.gov), a work of the U.S. Government. The texts are our own.
+
+- packages/audit-worm/src/__fixtures__/rekor-v2/trusted_root.json
+  Public keys of the Sigstore transparency logs, unchanged, from
+  https://github.com/sigstore/root-signing. Apache License 2.0.
+
+- patches/dependency-cruiser@18.2.0.patch
+  A small change to dependency-cruiser, https://github.com/sverweij/dependency-cruiser. MIT License,
+  Copyright (c) Sander Verweij.
+
+The documentation site and the demos load two fonts from npm packages. They are not stored in this
+repository, but a built site contains them. Both are under the SIL Open Font License 1.1:
+
+- Hubot Sans, Copyright 2021 The Hubot Sans Project Authors, https://github.com/github/hubot-sans
+  (Reserved Font Name "Hubot")
+- Martian Mono, Copyright 2020 The Martian Mono Project Authors,
+  https://github.com/evilmartians/mono

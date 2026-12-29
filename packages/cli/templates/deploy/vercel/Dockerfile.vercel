@@ -1,0 +1,22 @@
+# {{projectName}} — Vercel container deploy image. Single-stage Bun build for a single-package repo:
+# it installs and builds only {{projectName}} itself. Vercel's container runtime became generally
+# available on 2026-06-30.
+#
+# Port semantics: Vercel's container runtime defaults to port 80 when `PORT` is unset. If your
+# server binds an explicit port, either set the `PORT` env var on the Vercel project to match, or
+# read `process.env.PORT` in your server so it always agrees with the platform.
+#
+# STARTER SCAFFOLD: the generated repo ships a library harness, not a server — point CMD at your
+# actual entrypoint (and add a `start` script to package.json) before deploying.
+FROM oven/bun:1.4.2-slim@sha256:cb3bbbb08e13a4a2ff400f24c7a2a1d5efa83f6ef8544d52d95a519631e2fc61
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=80
+
+COPY . .
+RUN bun install --frozen-lockfile
+RUN bun run build
+
+USER bun
+EXPOSE 80
+CMD ["bun", "run", "start"]

@@ -1,0 +1,19 @@
+# Trivy suppression policy. Auto-discovered by `trivy fs .` at the repo root
+# (tools/security/scan.sh). Every entry carries a statement — an accept, never a blanket mute.
+# Vulnerabilities are fixed by version bumps; there are no vulnerability suppressions.
+
+secrets:
+  - id: github-pat
+    paths:
+      - "packages/local-store/src/__golden__/scrub.json"
+      - "packages/local-store/src/golden.ts"
+    statement: >-
+      A fake token in a golden file. It is the input of the secret scrubber test in
+      @caisson-sh/local-store, which must redact it.
+  - id: private-key
+    paths:
+      - "packages/local-store/src/__golden__/scrub.json"
+      - "packages/local-store/src/golden.ts"
+    statement: >-
+      A fake key in a golden file. It is the input of the secret scrubber test, which must redact
+      it.

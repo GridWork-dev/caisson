@@ -1,0 +1,26 @@
+/* Module depth page: single column below 900px; body + sticky docs/demo rail above. */
+.grid {
+  display: grid;
+  gap: var(--cs-space-8);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  /* module copy quotes long identifiers (DEFAULT_TRUST_PAGE_ALLOWLIST); at 360px one of them
+   * outruns the column and the page scrolls sideways. Breaks only a word that doesn't fit. */
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .rail {
+    position: sticky;
+    top: var(--cs-space-8);
+  }
+}
+
+.railCard {
+  display: grid;
+  gap: var(--cs-space-4);
+}

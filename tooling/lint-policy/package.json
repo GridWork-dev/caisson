@@ -1,0 +1,15 @@
+{
+  "name": "@caisson-sh/lint-policy",
+  "version": "0.2.2",
+  "private": true,
+  "description": "Shared lint data and one lint rule: boundary-policy.cjs (the provider SDK and composition package lists that oxlint, dependency-cruiser and the standards gate read) and the caisson-slop oxlint plugin. Rule levels are in the root .oxlintrc.json.",
+  "type": "module",
+  "exports": {
+    "./boundary-policy.cjs": "./boundary-policy.cjs",
+    "./slop-plugin.js": "./slop-plugin.js"
+  },
+  "scripts": {
+    "lint": "echo 'lint-policy: policy + plugin package, linted by the root oxlint run'",
+    "test": "bun ../scripts/lint-canary.ts"
+  }
+}

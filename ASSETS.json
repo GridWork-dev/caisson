@@ -1,0 +1,18 @@
+[
+  {
+    "path": "apps/site/app/icon.svg",
+    "sha256": "3c8675c3fcfe022c7b134139479fca18334a12f9fb0e6cf5b7e2e53d58d287b1",
+    "source": "original",
+    "license": "Apache-2.0",
+    "reviewedBy": "Claude Opus 5.6, second reader",
+    "reviewedOn": "2026-12-28"
+  },
+  {
+    "path": "docs/images/audit-worm.png",
+    "sha256": "4ff174b6b1b8987f07912322e703fe08082798caf96cbf9af3e34547c14fab43",
+    "source": "apps/demos/components/poke/audit-worm-poke.tsx",
+    "license": "Apache-2.0",
+    "reviewedBy": "Claude Opus 5.6, second reader",
+    "reviewedOn": "2026-12-28"
+  }
+]

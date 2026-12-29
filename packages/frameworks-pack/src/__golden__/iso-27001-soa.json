@@ -1,0 +1,57 @@
+[
+  {
+    "control": "A.5.15",
+    "applicable": "applicable",
+    "justification": "Each person or program receives only the access decided in advance, covering physical locations as well as data.",
+    "status": "ready",
+    "evidencePointer": "ACCESS-CONTROL.LOGICAL"
+  },
+  {
+    "control": "A.5.37",
+    "applicable": "applicable",
+    "justification": "Written operating guides let another team member run the systems reliably without guesswork.",
+    "status": "ready",
+    "evidencePointer": "GOVERNANCE.DOCUMENTATION"
+  },
+  {
+    "control": "A.8.10",
+    "applicable": "applicable",
+    "justification": "Records have an end date: once past it, nothing readable remains, including copies on other media.",
+    "status": "gap",
+    "evidencePointer": "DATA-PROTECTION.DISPOSAL"
+  },
+  {
+    "control": "A.8.15",
+    "applicable": "applicable",
+    "justification": "After an incident you can trace who did what because the record exists and nobody could alter it.",
+    "status": "ready",
+    "evidencePointer": "AUDIT.IMMUTABLE-LOG"
+  },
+  {
+    "control": "A.8.16",
+    "applicable": "applicable",
+    "justification": "An attack in progress is spotted early because ongoing activity is compared against normal operation.",
+    "status": "ready",
+    "evidencePointer": "SYSTEM-OPERATIONS.DETECTION"
+  },
+  {
+    "control": "A.8.24",
+    "applicable": "applicable",
+    "justification": "Encryption algorithms and key lifecycles follow a defined policy to keep sensitive data protected.",
+    "status": "ready",
+    "evidencePointer": "DATA-PROTECTION.ENCRYPTION"
+  },
+  {
+    "control": "A.8.5",
+    "applicable": "applicable",
+    "justification": "Users and services must pass a reliable identity check before gaining access to protected features.",
+    "status": "unresolved",
+    "evidencePointer": "AUTHENTICATION.ENTITY"
+  },
+  {
+    "control": "A.9.99",
+    "applicable": "unresolved",
+    "justification": "No Caisson crosswalk row maps this control to a shipped technical mechanism; applicability is not resolved by this generator and remains the adopter's own ISMS scoping decision.",
+    "status": "unresolved"
+  }
+]

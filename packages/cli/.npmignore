@@ -1,0 +1,5 @@
+# Publish ignore. Its mere PRESENCE makes npm stop consulting the repo `.gitignore`
+# when packing — without it, the gitignored `registry-index.json` build artifact (a runtime asset
+# the generator reads via `import.meta.url`) is dropped from the tarball even though `package.json`
+# `files` lists it (npm/cli#4360). The `files` allowlist is the real selector; this file
+# only neutralizes the `.gitignore`-as-npmignore fallback.

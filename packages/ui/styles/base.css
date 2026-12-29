@@ -1,0 +1,320 @@
+/* @caisson-sh/ui base — the design-system reset + shared utilities. Hand-authored (NOT generated;
+ * tokens.css is the generated sibling). Every value is a --cs-* token. Consumers import this once
+ * at the root layout, after tokens.css. Component-specific rules live co-located with each
+ * component (the recipe) — this file holds ONLY cross-component base + utilities. Site-specific
+ * concerns (Tailwind/Fumadocs imports, the fd-bridge, nav/footer/print chrome) stay in the
+ * consuming app's stylesheet. */
+
+/* ===== Reset / base ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  color-scheme: dark;
+}
+
+/* OS-seed prong for `color-scheme` — an unpinned light-OS visitor gets native UA chrome (form
+ * controls, scrollbars) flipped light to match the token cascade, instead of the dark default
+ * showing through under light --cs-* tokens. Kit-level root of the same 3-prong gap the site's
+ * global.css re-assert also carries (that re-assert wins on the site; this covers every other kit
+ * consumer). Mirrors the tokens.css `:root:not([data-theme="dark"])` OS-seed selector. */
+@media (prefers-color-scheme: light) {
+  html:not([data-theme="dark"]) {
+    color-scheme: light;
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--cs-bg);
+  color: var(--cs-fg);
+  font-family: var(--cs-font-sans);
+  font-weight: var(--cs-weight-body);
+  line-height: var(--cs-leading-normal);
+  font-size: var(--cs-text-base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  min-height: 100dvh;
+}
+
+::selection {
+  background: var(--cs-accent);
+  color: var(--cs-on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 2px;
+  border-radius: var(--cs-radius-sm);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Global placeholder floor: the browser default placeholder color measures ~3.3:1 in light mode
+ * against the kit's own form-field fill (`--cs-surface-1`) — below the 4.5:1 AA floor — while
+ * passing at ~4.8:1 in dark, so this was a light-mode-only regression on every unstyled input
+ * (login, forgot/reset-password; the newsletter and ask-AI inputs had already reinvented this same
+ * fix locally). `--cs-fg-muted` on `--cs-surface-1` is gated ≥4.5:1 in BOTH modes by
+ * tokens-contrast.test.ts, so setting it once here is the floor every input inherits — a local
+ * override still wins where a field sits on a different surface. */
+::placeholder {
+  color: var(--cs-fg-muted);
+}
+
+code,
+kbd,
+.mono {
+  font-family: var(--cs-font-mono);
+  font-feature-settings: "ss01", "zero";
+}
+
+/* ===== Layout primitives ===== */
+.cs-container {
+  width: 100%;
+  max-width: 1140px;
+  margin-inline: auto;
+  padding-inline: var(--cs-space-6);
+}
+
+.cs-grid {
+  display: grid;
+  gap: var(--cs-space-5);
+}
+
+.cs-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cs-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cs-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* 4-up steps to 2-up (≤ lg rung) before every grid collapses to 1-up (≤ md rung). Both widths are
+ * rungs on the rem ladder (lg 60rem / md 48rem) — enforced by the breakpoint guard. Source order
+ * matters: the lg block sets 4-up→2-up, the md block (later) wins below 48rem and forces 1fr. */
+@media (max-width: 60rem) {
+  .cs-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 48rem) {
+  .cs-grid--2,
+  .cs-grid--3,
+  .cs-grid--4 {
+    /* minmax(0, 1fr), never bare 1fr: a bare 1fr track floors at min-content, so one long
+     * unbreakable token (e.g. a slash-joined identifier list in a card body) widens the whole
+     * page past the mobile viewport instead of wrapping inside the card. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Section shell — a shared layout primitive (the <Section> component + <Hero> + pages all use it;
+ * peer to cs-container/cs-grid). Variants via data-* attribute selectors. */
+.cs-section {
+  padding-block: var(--cs-space-24);
+  border-top: 1px solid var(--cs-border);
+}
+
+.cs-section[data-flush] {
+  border-top: 0;
+}
+
+.cs-section[data-band="surface"] {
+  background: var(--cs-surface-1);
+}
+
+.cs-section[data-band="tint"] {
+  background: var(--cs-accent-tint);
+}
+
+/* ===== Typography utilities ===== */
+.cs-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  font-weight: var(--cs-weight-medium);
+  letter-spacing: var(--cs-tracking-wide);
+  text-transform: uppercase;
+  color: var(--cs-accent);
+}
+
+.cs-section-title {
+  font-size: var(--cs-text-3xl);
+  font-weight: var(--cs-weight-semibold);
+  letter-spacing: var(--cs-tracking-tight);
+  /* letter-spacing narrows the inter-word gap too (it applies after every glyph, the space
+   * included); at this bold display weight a narrow-letter word boundary (e.g. "t "+"i") can read
+   * as no gap at all. word-spacing restores a legible gap without loosening in-word tracking. */
+  word-spacing: 0.12em;
+  line-height: var(--cs-leading-tight);
+  margin-block: var(--cs-space-4) var(--cs-space-3);
+  max-width: 28ch;
+  /* No orphaned last word on multi-line section titles. .cs-display keeps `balance` (short display
+   * lines want even lengths; pretty only tunes the last line). */
+  text-wrap: pretty;
+}
+
+.cs-display {
+  font-size: var(--cs-text-display);
+  line-height: var(--cs-leading-tight);
+  letter-spacing: var(--cs-tracking-tighter);
+  font-weight: var(--cs-weight-semibold);
+  margin: 0;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+
+.cs-lede {
+  color: var(--cs-fg-muted);
+  font-size: var(--cs-text-lg);
+  line-height: var(--cs-leading-relaxed);
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+.cs-muted {
+  color: var(--cs-fg-muted);
+}
+
+.cs-footnote {
+  color: var(--cs-fg-muted);
+  font-size: var(--cs-text-sm);
+}
+
+/* Inline prose link: the `a { color: inherit; text-decoration: none }` reset above means an
+ * unstyled `<Link>` inside body copy reads as plain static text — no color shift, no underline,
+ * nothing signaling it's interactive (glossary term list, FAQ/consent-copy links). `--cs-link`
+ * already existed in tokens.css but had no consuming class, so every call site either reinvented
+ * `style={{ color: "var(--cs-link)" }}` inline (still colour-alone, no underline) or, more often,
+ * just used a bare `<Link>` with the reset's plain-text look. Underline is load-bearing here, not
+ * decorative — never colour-alone. */
+.cs-link {
+  color: var(--cs-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.cs-link:hover {
+  color: var(--cs-accent);
+}
+
+/* Martian Mono tabular figures — every numeral. */
+.cs-num {
+  font-family: var(--cs-font-mono);
+  font-feature-settings:
+    "tnum" 1,
+    "zero" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic code tints — only load-bearing tokens (never colour-alone; mono context + label carry
+ * meaning, the tint reinforces). */
+.cs-tok-danger {
+  color: var(--cs-danger);
+}
+.cs-tok-accent {
+  color: var(--cs-accent);
+}
+.cs-tok-muted {
+  color: var(--cs-fg-muted);
+}
+.cs-tok-success {
+  color: var(--cs-success);
+}
+
+/* Inline `code` inside prose (glossary definitions, feature-card bodies). Theme-following tonal
+ * chip: a step-up surface + hairline so a code identifier reads as code without a loud box. */
+.cs-code-inline {
+  font-family: var(--cs-font-mono);
+  font-size: 0.9em;
+  background: var(--cs-surface-2);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  padding: 0.1em 0.35em;
+}
+
+/* Shiki-highlighted code (glossary + marketplace code artifacts). Emitted by the site's
+ * <CodeHighlight> via fumadocs' Shiki with `defaultColor: false`, so each token span carries both
+ * `--shiki-light` and `--shiki-dark` custom props and NO `color` — this picks the right one per
+ * theme. Theme-FOLLOWING (retires the always-dark law): the light Shiki theme paints on the light
+ * code surface, the dark theme on the dark surface. Mirrors the 3-prong theme resolution in
+ * tokens.css (dark is the un-attributed default). */
+.cs-shiki span {
+  color: var(--shiki-dark);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .cs-shiki span {
+    color: var(--shiki-light);
+  }
+}
+[data-theme="light"] .cs-shiki span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] .cs-shiki span {
+  color: var(--shiki-dark);
+}
+
+/* ===== Elevation + glow utilities — the deliberate raised step ===== */
+.cs-elevate-sm {
+  box-shadow: var(--cs-shadow-sm);
+}
+.cs-elevate-md {
+  box-shadow: var(--cs-shadow-md);
+}
+.cs-elevate-lg {
+  box-shadow: var(--cs-shadow-lg);
+}
+.cs-glow {
+  box-shadow: var(--cs-glow-accent);
+}
+
+/* ===== Skip link (a11y) ===== */
+.cs-skip-link {
+  position: fixed;
+  top: var(--cs-space-3);
+  left: var(--cs-space-3);
+  z-index: 100;
+  padding: var(--cs-space-2) var(--cs-space-4);
+  background: var(--cs-accent);
+  color: var(--cs-on-accent);
+  border-radius: var(--cs-radius-md);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-sm);
+  transform: translateY(-150%);
+  transition: transform var(--cs-duration-fast) var(--cs-ease-out);
+}
+
+.cs-skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ===== Reduced motion — content never stuck at opacity:0. The global reset; each
+ * animated component also self-guards its hidden state in its own CSS. ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

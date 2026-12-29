@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.turbo/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.DS_Store
+
+# Secrets never go into git.
+.env
+.env.*
+!.env.example
+
+# Module catalog, built from the workspace packages by packages/cli/scripts/bundle-registry-index.ts.
+packages/cli/registry-index.json
+
+# Stubs that fumadocs-mdx writes on every build.
+.source/
+
+# Local screenshots and browser output.
+/*.png
+/*.jpeg
+test-results/
+playwright-report/
+.playwright-mcp/

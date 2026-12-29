@@ -1,0 +1,28 @@
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@caisson-sh/ai-config": "^0.4.0",
+    "@caisson-sh/auth": "^0.4.7",
+    "@caisson-sh/billing": "^0.6.12",
+    "@caisson-sh/email": "^2.0.0",
+    "@caisson-sh/jobs": "^0.8.0",
+    "@caisson-sh/kernel": "^0.11.0",
+    "@caisson-sh/tenancy-rls": "^0.7.1",
+    "next": "^16.4.1",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.14",
+    "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  }
+}

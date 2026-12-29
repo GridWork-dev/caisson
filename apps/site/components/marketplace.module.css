@@ -1,0 +1,332 @@
+/* Marketplace layout — the /modules faceted catalog. position:sticky / position:fixed and the <
+ * 768px breakpoint can't ride inline styles, so the structural + responsive rules live here as a
+ * CSS Module (the site-nav.module.css precedent). Every value is a --cs-* token — no hard-coded
+ * colour. 48rem = 768px is the breakpoint the global grid utilities already collapse at. */
+
+/* ==================== one-surface toolbar + bands ==================== */
+/* The 13rem facet rail and the 21rem stack rail are both gone. A sticky filter toolbar sits above
+ * the grid and the results split into a Bundles band then a Modules band. Freed width goes to a
+ * 3-up card grid inside the existing 1140px container (cs-grid--3), not to reserved side chrome. */
+.toolbar {
+  position: sticky;
+  top: var(--cs-space-20);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-3);
+  margin-top: var(--cs-space-6);
+  margin-bottom: var(--cs-space-5);
+  padding: var(--cs-space-3);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: color-mix(in oklab, var(--cs-bg) 92%, transparent);
+  backdrop-filter: saturate(140%) blur(12px);
+}
+
+.desktopFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-3);
+}
+
+.mobileFilters {
+  display: none;
+}
+
+/* Below the md rung the per-facet controls collapse into one Filters disclosure; search stays. */
+@media (max-width: 48rem) {
+  .desktopFilters {
+    display: none;
+  }
+  .mobileFilters {
+    display: block;
+  }
+}
+
+/* The toolbar search grows to fill the row; the standalone-input max-width + margin are dropped. */
+.toolbar .search {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  max-width: none;
+  margin: 0;
+}
+
+/* Segmented Type control — buttons (not radios) so it renders in both the desktop toolbar and the
+ * mobile Filters panel without a duplicate radio name; 2.75rem tall for the touch target. */
+.segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface-1);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  min-height: 2.75rem;
+  padding: var(--cs-space-2) var(--cs-space-4);
+  border: 0;
+  border-right: 1px solid var(--cs-border);
+  background: transparent;
+  color: var(--cs-fg-muted);
+  font: inherit;
+  font-size: var(--cs-text-sm);
+  cursor: pointer;
+}
+
+.segment:last-child {
+  border-right: 0;
+}
+
+.segment:hover {
+  color: var(--cs-fg);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--cs-accent-tint);
+  color: var(--cs-accent);
+}
+
+.segmentCount {
+  font-size: var(--cs-text-xs);
+  color: var(--cs-fg-muted);
+}
+
+.segment[aria-pressed="true"] .segmentCount {
+  color: var(--cs-accent);
+}
+
+/* Media toggle — an inline checkbox row that sits directly in the toolbar. */
+.mediaToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--cs-space-2);
+  font-size: var(--cs-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Mobile Filters panel body — the four controls stacked; the segmented control goes full-width. */
+.filtersStack {
+  display: grid;
+  gap: var(--cs-space-5);
+  min-width: 14rem;
+}
+
+.filtersStack .segmented {
+  width: 100%;
+}
+
+.filtersStack .segment {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+/* Result bands — Bundles leads, a hairline divider, then Modules; each a cs-grid--3 (steps to 2-up
+ * at 60rem, 1-up at 48rem via the global grid ladder). */
+.band {
+  margin-top: var(--cs-space-6);
+}
+
+.bandHead {
+  margin: 0 0 var(--cs-space-4);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  font-weight: var(--cs-weight-medium);
+  letter-spacing: var(--cs-tracking-wide);
+  text-transform: uppercase;
+  color: var(--cs-fg-muted);
+}
+
+.divider {
+  margin: var(--cs-space-8) 0;
+  border: 0;
+  border-top: 1px solid var(--cs-border);
+}
+
+/* Card header meta row — two clusters that WRAP instead of spilling a clipped kind pill into the
+   neighbouring card. The lead cluster (kind eyebrow + optional `demo` tag) may shrink; the end
+   cluster (the kind pill) never shrinks and keeps its slot, dropping to its own right-aligned row
+   on the wider `demo` variant rather than overflowing the card edge. */
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-2) var(--cs-space-3);
+  margin-bottom: var(--cs-space-3);
+}
+
+.cardMetaLead {
+  display: inline-flex;
+  /* Wrap inside the lead cluster too: with the `demo` tag beside it, a long bundle eyebrow
+     ("AI-Production") ellipsized to "AI-PRODUCTI" — the tag now drops to its own line first, so the
+     eyebrow keeps the full card width before the ellipsis backstop ever fires. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-2);
+  min-width: 0; /* let the eyebrow ellipsis rather than force the row wider than the card */
+}
+
+.cardEyebrow {
+  font-size: var(--cs-text-xs);
+  color: var(--cs-fg-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--cs-tracking-wide);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardMetaEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  margin-left: auto; /* pin right on the same line; right-aligns on its own line when wrapped */
+  flex: none; /* the kind pill keeps a stable slot — never shrinks or clips */
+}
+
+/* The demo/media tag on a card — subtle, muted, mono. */
+.mediaTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-1);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  color: var(--cs-fg-muted);
+}
+
+.mediaTag svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* ======================= /modules catalog ======================= */
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--cs-space-1);
+}
+
+.legend {
+  padding: 0 0 var(--cs-space-2);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  font-weight: var(--cs-weight-medium);
+  letter-spacing: var(--cs-tracking-wide);
+  text-transform: uppercase;
+  color: var(--cs-fg-muted);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-3);
+  min-height: 2.75rem; /* 44px touch target (WCAG 2.5.8) — disclosure-panel option rows */
+  padding: var(--cs-space-1) 0;
+  font-size: var(--cs-text-sm);
+  cursor: pointer;
+}
+
+.optionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.count {
+  color: var(--cs-fg-muted);
+  font-size: var(--cs-text-xs);
+}
+
+.search {
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--cs-space-2) var(--cs-space-3);
+  margin-bottom: var(--cs-space-4);
+  font: inherit;
+  color: var(--cs-fg);
+  background: var(--cs-surface-1);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-2);
+  margin-bottom: var(--cs-space-5);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  min-height: 1.75rem;
+  padding: var(--cs-space-1) var(--cs-space-3);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-surface-1);
+  color: var(--cs-fg);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--cs-border-strong);
+}
+
+.chip svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--cs-fg-muted);
+}
+
+.clearAll {
+  min-height: 1.75rem;
+  padding: var(--cs-space-1) var(--cs-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--cs-fg-muted);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.clearAll:hover {
+  color: var(--cs-fg);
+}
+
+.results {
+  margin: 0 0 var(--cs-space-5);
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-sm);
+  color: var(--cs-fg-muted);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--cs-space-4);
+  padding: var(--cs-space-8);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface-1);
+  color: var(--cs-fg-muted);
+}

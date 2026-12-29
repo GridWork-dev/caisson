@@ -1,0 +1,52 @@
+[
+  {
+    "table": "retention_audit",
+    "package": "@caisson-sh/retention-runner",
+    "reason": "Ordinary audit log, neither write-once nor hash-chained. SELECT and INSERT only is hygiene here, not an immutability guarantee."
+  },
+  {
+    "table": "alert_audit_log",
+    "package": "@caisson-sh/alerting",
+    "reason": "Ordinary audit log, neither write-once nor hash-chained. SELECT and INSERT only is hygiene here, not an immutability guarantee."
+  },
+  {
+    "table": "locked_version",
+    "package": "@caisson-sh/audit-worm",
+    "reason": "Append-only: SELECT and INSERT only. UPDATE and DELETE are revoked and also blocked by a trigger, and row-level security is forced, so one mistake cannot undo immutability."
+  },
+  {
+    "table": "audit_chain_entry",
+    "package": "@caisson-sh/audit-worm",
+    "reason": "Hash-chained audit trail. The `app` role gets SELECT and INSERT only; UPDATE and DELETE are never granted, so a compromised query can append but not rewrite or drop an entry."
+  },
+  {
+    "table": "field_key_version",
+    "package": "@caisson-sh/field-crypto",
+    "reason": "Append-only key material: SELECT and INSERT only. UPDATE and DELETE are revoked, and a trigger blocks them as well."
+  },
+  {
+    "table": "field_wrapped_dek",
+    "package": "@caisson-sh/field-crypto",
+    "reason": "Append-only key material: SELECT and INSERT only. UPDATE and DELETE are revoked, and a trigger blocks them as well."
+  },
+  {
+    "table": "impersonation_session",
+    "package": "@caisson-sh/compliance",
+    "reason": "The app only begins and ends a session: SELECT, INSERT and UPDATE of the column `ended_at`. Never a full-row UPDATE or a DELETE."
+  },
+  {
+    "table": "trajectory_event",
+    "package": "@caisson-sh/agent-trajectory",
+    "reason": "Append-only event log: SELECT and INSERT only, UPDATE and DELETE are revoked. A compromised query can append but not rewrite or drop an event."
+  },
+  {
+    "table": "access_review_campaign",
+    "package": "@caisson-sh/access-review",
+    "reason": "The app only opens and closes a campaign: SELECT, INSERT and UPDATE of the column `closed_at`. Never a full-row UPDATE or a DELETE."
+  },
+  {
+    "table": "worm_artifact_version",
+    "package": "@caisson-sh/audit-worm",
+    "reason": "Identities of stored object versions: SELECT and INSERT only, UPDATE and DELETE are revoked in 0004_artifact_versions.sql. The recorded version is the write-once proof, so it must not be rewritten."
+  }
+]

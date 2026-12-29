@@ -1,0 +1,49 @@
+// Key-version rotation registry. Tracks the CURRENT key version per tenant. Older versions stay
+// decryptable: an existing envelope carries its own `key_version`, and the derived-key path can
+// re-derive any past version on read. Rotation is a version BUMP — there is no bulk re-encrypt.
+// Lazy re-encrypt: the next WRITE to a field re-encrypts it under the new current version (a read
+// leaves the old version in place). A stored-key (KMS) provider does not use this registry: its
+// `WrappedKeyStore` tracks the current version.
+import { nextKeyVersion } from "./portable.ts";
+
+export { MAX_KEY_VERSION, nextKeyVersion } from "./portable.ts";
+
+/** Persistence seam for the per-tenant current version. In-memory default; DB-backed later. */
+export interface KeyVersionStore {
+  get(tenantId: string): number | undefined;
+  set(tenantId: string, version: number): void;
+}
+
+export class InMemoryKeyVersionStore implements KeyVersionStore {
+  private readonly versions = new Map<string, number>();
+  get(tenantId: string): number | undefined {
+    return this.versions.get(tenantId);
+  }
+  set(tenantId: string, version: number): void {
+    this.versions.set(tenantId, version);
+  }
+}
+
+export class KeyVersionRegistry {
+  constructor(
+    private readonly store: KeyVersionStore = new InMemoryKeyVersionStore(),
+    /** The version a tenant starts at before any rotation. */
+    private readonly initialVersion = 1,
+  ) {}
+
+  /** The tenant's current key version (the version a new write encrypts under). */
+  currentVersion(tenantId: string): number {
+    return this.store.get(tenantId) ?? this.initialVersion;
+  }
+
+  /**
+   * Bump the tenant to the next version and return it. New writes immediately use it; existing
+   * envelopes keep their old `key_version` and still decrypt (lazy re-encrypt on next write).
+   * Bounded by the envelope's uint16 key-version field.
+   */
+  rotate(tenantId: string): number {
+    const next = nextKeyVersion(this.currentVersion(tenantId), tenantId);
+    this.store.set(tenantId, next);
+    return next;
+  }
+}

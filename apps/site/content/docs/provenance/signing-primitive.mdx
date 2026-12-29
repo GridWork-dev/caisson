@@ -1,0 +1,146 @@
+---
+title: signing-primitive
+description: Per-tenant evidence signing, a detached Ed25519 signature over a canonical, chain-anchored manifest body, with an optional RFC-3161 trusted-timestamp countersignature and a fail-closed verify path.
+---
+
+`@caisson-sh/signing-primitive` signs an evidence pack with a key that belongs to the tenant,
+not to Caisson. It produces a detached Ed25519 signature over the canonicalized manifest
+body concatenated with the audit chain's tip hash. The signature is detached, so the signed
+body stays byte-stable and independently verifiable, and the per-tenant identity is
+deliberately distinct from any single Caisson-wide key: each tenant proves the provenance of
+their own evidence with their own identity.
+
+## Install
+
+```bash
+bun add @caisson-sh/signing-primitive
+```
+
+## What it does
+
+- **Per-tenant detached signing**: `signEvidencePack` signs `canonicalize(manifest) ∥
+chainAnchor.tipHash` with an `Ed25519Signer` scoped to the tenant. The signature is
+  detached and never injected into the body, so the manifest stays byte-identical after
+  signing.
+- **Optional trusted timestamp**: supply a `TimestampAuthority` and the signature is
+  countersigned with an RFC-3161 token, attesting the instant the signature existed.
+- **Fail-closed verify**: `verifyEvidenceSignature` reuses one shared Ed25519 primitive and
+  returns `false` on an unknown algorithm, malformed hex, or wrong-length key or signature. A
+  forgery never passes as valid, and a malformed signing result throws rather than emitting a
+  bad signature.
+- **Timing-safe compares**: `signaturesEqual` and `timestampCountersignsSignature` compare
+  hex signatures and RFC-3161 message imprints with a constant-time equality, so neither leaks
+  how many leading bytes matched.
+
+## The guarantee
+
+The signing key is the tenant's, held per tenant and never a single Caisson-wide key. The
+signature covers the manifest and the WORM audit-chain tip together, so a signature is bound
+to the exact evidence state it was produced over, re-anchoring the chain or editing the
+manifest invalidates it:
+
+```ts
+import {
+  Ed25519Signer,
+  signEvidencePack,
+  verifyEvidenceSignature,
+} from "@caisson-sh/signing-primitive";
+
+// A per-tenant signer — the 32-byte seed is the tenant's signing key.
+const signer = new Ed25519Signer(keyId, tenantSigningKey);
+
+// Sign the pack: detached signature over canonicalize(manifest) ∥ chainAnchor.tipHash.
+const signature = await signEvidencePack(signer, manifest);
+
+// `trustedKey` is the hex public key you got another way, never from the signature.
+// Any tampering or a signature by another key returns false.
+const ok = await verifyEvidenceSignature(manifest, signature, trustedKey);
+if (!ok) {
+  throw new Error("evidence signature does not verify");
+}
+```
+
+`manifest` only needs to structurally satisfy `SignableManifest`: a `chainAnchor.tipHash`
+field. The evidence-pack manifest produced by `@caisson-sh/compliance-core` matches it; this
+package never imports that generator, so the signing surface stands alone.
+
+## The timestamp authority port
+
+The RFC-3161 countersignature is reached through a `TimestampAuthority` port. It attests
+that a signature existed at a point in time, layered on top of the Ed25519 signature, never
+replacing it. A live authority implements `countersign(signature)` by POSTing a DER
+`TimeStampReq` (message imprint `sha256(signature)`) over `fetchWithTimeout` and parsing
+the response, the port is stable, so it slots in without touching call sites.
+
+```ts
+import {
+  signEvidencePack,
+  type TimestampAuthority,
+} from "@caisson-sh/signing-primitive";
+
+const tsa: TimestampAuthority = myRfc3161Authority;
+
+// A countersigned signature carries an RFC-3161 timestamp token alongside the Ed25519 bytes.
+const signature = await signEvidencePack(signer, manifest, {
+  timestampAuthority: tsa,
+});
+```
+
+For tests, `StubTimestampAuthority` is a network-free double that reproduces the same
+message imprint a live TSA would attest, against an injected clock:
+
+```ts
+import { StubTimestampAuthority } from "@caisson-sh/signing-primitive";
+
+const tsa = new StubTimestampAuthority({ now: new Date("2026-01-01") });
+```
+
+## API reference
+
+- **`Ed25519Signer(keyId, secretKey)`**: the base `Signer`. `secretKey` must be a 32-byte
+  seed; construction throws on an empty `keyId` or a wrong-length key. `publicKey()` and
+  `sign(payload)` are async; the seed is a private field, never enumerable or logged.
+- **`Signer`**: the signing-identity port (`keyId`, `algorithm`, `publicKey()`, `sign()`).
+  A KMS asymmetric-sign implementation you supply is a drop-in of this same interface:
+  the secret key never leaves the HSM.
+- **`signEvidencePack(signer, manifest, options?)`**: returns an `EvidenceSignature`
+  (`algorithm`, `keyId`, `publicKey`, `signature`, optional `timestamp`). Throws on a
+  malformed signing result rather than emitting a bad signature.
+- **`verifyEvidenceSignature(manifest, signature, trustedKey)`**: `Promise<boolean>`, fails
+  closed. It accepts only a signature by the key you trust.
+- **`evidenceSignablePayload(manifest)`**: the exact `Uint8Array` that gets signed:
+  `canonicalize(manifest)` concatenated with `manifest.chainAnchor.tipHash`. Exposed so a
+  caller can hash or log the signed payload without re-deriving it.
+- **`TimestampAuthority` / `TimestampToken` / `StubTimestampAuthority`**: the RFC-3161
+  countersign port, its token shape, and the CI-safe test double.
+- **`signaturesEqual(a, b)`**: timing-safe hex-signature compare.
+- **`timestampCountersignsSignature(token, signature)`**: recomputes `sha256(signature)`
+  and timing-safe compares it against `token.messageImprint`, confirming a timestamp token
+  actually countersigns *this* signature rather than a different one.
+
+## Configuration
+
+Evidence signing takes every input as an argument. Only `Ed25519PhSigner.fromEnv` reads the
+environment: `CAISSON_REKOR_ANCHORING_KEY` and the optional `CAISSON_REKOR_ANCHORING_KEY_ID`. The inputs:
+
+- **`Ed25519Signer(keyId, secretKey)`**: `secretKey` is a 32-byte seed you provision per
+  tenant and pass in directly; this signer never reads a key
+  from the environment. Construction throws on an empty `keyId` or a wrong-length key,
+  so a misconfigured signer fails at construction, not at first sign.
+- **`SignEvidencePackOptions.timestampAuthority`**: optional; omit it and
+  `signEvidencePack` returns a signature with no `timestamp` field. Supply any
+  `TimestampAuthority` implementation (a live RFC-3161 client or `StubTimestampAuthority`
+  for tests) to add the countersignature.
+- **`StubTimestampAuthority({ authority?, now? })`**: both fields default (`"urn:caisson:test-tsa"`,
+  epoch); only meant for tests, never wired to a live TSA.
+
+## Composition
+
+`@caisson-sh/signing-primitive` depends only on `@caisson-sh/kernel` (`canonicalize`,
+`safeEqualFixed`), dependencies are down-only, so it never imports the evidence generator
+or a higher-layer module. The **Compliance** and **Provenance** families compose it alongside
+`@caisson-sh/compliance-core` and `@caisson-sh/audit-worm` to sign the evidence packs those
+packages produce.
+
+Use it standalone or as part of a family; see the current composition and the live demo
+on the [marketplace](/marketplace).

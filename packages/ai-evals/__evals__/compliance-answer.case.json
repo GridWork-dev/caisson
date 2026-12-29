@@ -1,0 +1,45 @@
+{
+  "eval": "compliance-answer",
+  "promptVersionId": "00000000-0000-4000-8000-000000000001",
+  "promptRef": "compliance-answer@1",
+  "threshold": 0.8,
+  "scorers": ["cites-control", "faithfulness"],
+  "cases": [
+    {
+      "id": "cc6.1-logical-access",
+      "input": {
+        "vars": {
+          "persona": "a concise SOC 2 compliance assistant",
+          "context": "CC6.1: Only signed-in, permitted users and services can reach protected application data.",
+          "question": "What does SOC 2 control CC6.1 require?"
+        }
+      },
+      "output": "SOC 2 CC6.1 ensures that only signed-in, permitted users and services can reach protected application data.",
+      "expected": { "matches": "CC6\\.1" }
+    },
+    {
+      "id": "cc7.2-monitoring",
+      "input": {
+        "vars": {
+          "persona": "a concise SOC 2 compliance assistant",
+          "context": "CC7.2: Someone inspects signs that a live system is acting oddly and determines whether security is affected.",
+          "question": "What is the intent of SOC 2 control CC7.2?"
+        }
+      },
+      "output": "SOC 2 CC7.2 calls for inspecting signs that a live system is acting oddly and determining whether security is affected.",
+      "expected": { "matches": "CC7\\.2" }
+    },
+    {
+      "id": "cc6.3-least-privilege",
+      "input": {
+        "vars": {
+          "persona": "a concise SOC 2 compliance assistant",
+          "context": "CC6.3: People get the rights their job needs and no others; when the job changes or ends, those rights are updated or removed.",
+          "question": "Summarize SOC 2 control CC6.3."
+        }
+      },
+      "output": "SOC 2 CC6.3 limits access to the rights a person's job requires and updates or removes those rights when their role changes or ends.",
+      "expected": { "matches": "CC6\\.3" }
+    }
+  ]
+}

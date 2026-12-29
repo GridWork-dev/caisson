@@ -1,0 +1,69 @@
+{
+  "regime": "soc2",
+  "title": "SOC 2 Trust Services Criteria — Caisson technical-control crosswalk",
+  "regimeRevision": "SOC 2 — 2017 Trust Services Criteria (with the 2022 revised points of focus)",
+  "crosswalkVersion": "2026.2",
+  "disclaimer": {
+    "notACertification": "This crosswalk is not a certification, attestation, or compliance validation. Caisson ships technical controls that run inside your own systems; for this regime Caisson is not an assessed, certified, or compliant entity — you are. No regulatory seal, logo, or badge is claimed or implied.",
+    "noComplianceGuarantee": "These mappings are not designed to, and do not, ensure your compliance with any standard or framework, and it is your responsibility to ensure any such compliance. Using this crosswalk neither replaces your own efforts to achieve compliance nor guarantees that you will pass any assessment.",
+    "claimLegend": "'maps to' means a Caisson mechanism addresses the same security domain as the requirement; it is not an assertion that the requirement is satisfied. 'implements' is used only where a live test or CI artifact in the Caisson repository proves the named technical control, and each such row links that proof. Neither claim covers the full requirement — see each row's buyer-responsibility column.",
+    "scopeBoundary": "This crosswalk covers only the technical controls the compliance bundle ships. Organizational, administrative, and physical controls — policy, personnel, vendor and access management, incident response, your own data classification and configuration, and the independent assessment itself — remain your responsibility. A requirement not listed here is not covered by Caisson.",
+    "regimeSpecific": "SOC 2 is an attestation, not a certification — no entity is 'SOC 2 certified.' Caisson holds no SOC 2 report on itself and displays no AICPA logo. This crosswalk maps the technical controls the CC-series criteria call for; the examination of your system remains between you and your CPA firm.",
+    "regimeRevision": "SOC 2 — 2017 Trust Services Criteria (with the 2022 revised points of focus)"
+  },
+  "rows": [
+    {
+      "claim": "maps-to",
+      "control": "CC6.1",
+      "summary": "Only signed-in, permitted users and services can reach protected application data.",
+      "mechanism": "@caisson-sh/tenancy-rls — Postgres FORCE ROW LEVEL SECURITY with a fail-closed tenant boundary (a missing tenant scope denies as a 404, never widens access).",
+      "evidence": "Tenant-isolation tests and the RLS provisioning generator in packages/tenancy-rls.",
+      "buyerResponsibility": "Your identity provider and user-authentication configuration, network and endpoint controls, the authorization/least-privilege model above the data layer, and periodic access recertification."
+    },
+    {
+      "claim": "maps-to",
+      "control": "CC6.6",
+      "summary": "Requests arriving from outside the application boundary must be authenticated and checked before they reach protected data or internal functions.",
+      "mechanism": "@caisson-sh/auth — session and JWT verification (built-auth integration) gating requests at the application boundary.",
+      "evidence": "JWT/session verification tests in packages/auth.",
+      "buyerResponsibility": "Multi-factor authentication policy, network boundary and WAF/firewall controls, credential lifecycle, and any federation with your own IdP."
+    },
+    {
+      "claim": "maps-to",
+      "control": "CC7.1",
+      "summary": "A weakness introduced by a change or disclosed later is caught by your own checks before an attacker finds it.",
+      "mechanism": "@caisson-sh/alerting — a rule-driven alerting pipeline that raises signals on defined conditions.",
+      "evidence": "Alerting pipeline and channel tests in packages/alerting.",
+      "buyerResponsibility": "Deciding what to monitor, defining alert thresholds and routing, vulnerability scanning of your own deployment, and acting on the alerts raised."
+    },
+    {
+      "claim": "maps-to",
+      "control": "CC7.2",
+      "summary": "Someone inspects signs that a live system is acting oddly and determines whether security is affected.",
+      "mechanism": "@caisson-sh/audit-worm provides the tamper-evident, hash-chained record a monitoring and anomaly-analysis program draws on; @caisson-sh/alerting can raise signals against events written to it. Neither package performs the anomaly analysis itself.",
+      "evidence": "The audit chain in packages/audit-worm and the alerting pipeline in packages/alerting.",
+      "buyerResponsibility": "Building and operating the actual monitoring and anomaly-analysis program: defining what counts as an anomaly, analyzing events for security significance, and configuring and reviewing alerting rules."
+    },
+    {
+      "claim": "maps-to",
+      "control": "C1.1",
+      "summary": "Sensitive customer and business data is inventoried and marked so the right safeguards can be applied to it.",
+      "mechanism": "@caisson-sh/field-crypto — per-field AEAD encryption at rest with row-bound additional authenticated data safeguards confidential fields once identified; a relocated ciphertext fails authentication rather than decrypting elsewhere.",
+      "evidence": "Row-bound encryption tests in packages/field-crypto (encrypt-field, envelope, isolation).",
+      "buyerResponsibility": "Classifying which data is confidential, selecting which columns are encrypted, and your key-custody and rotation policy."
+    },
+    {
+      "claim": "implements",
+      "control": "C1.2",
+      "summary": "Sensitive records that are no longer needed are destroyed or rendered unreadable so they cannot be recovered.",
+      "mechanism": "@caisson-sh/field-crypto — crypto-shred deletes or tombstones a subject's governing key so that provider stops decrypting the subject's ciphertext selectively (other subjects still decrypt), while the append-only audit chain still verifies over the committed ciphertext; erasure is final once the KMS receipt reports irreversible: true.",
+      "evidence": "The crypto-shred tests prove a shredded scope stops decrypting under the provider that shredded it, other subjects still decrypt, and the audit record commits the fact of erasure with no PII; erasure is final only once the KMS receipt reports irreversible: true.",
+      "buyerResponsibility": "Defining the retention schedule that triggers disposal, configuring a KMS backend that permanently destroys keys so receipts report irreversible: true (AWS KMS never reports irreversible: true; only Azure Key Vault and Google Cloud KMS do), and identifying which records reach end-of-life (the retention-runner schedules the sweep).",
+      "proof": {
+        "kind": "test",
+        "path": "packages/field-crypto/src/crypto-shred.test.ts",
+        "note": "crypto-shred is selective, stops decryption for the shredded scope on that provider, and leaves the committed-ciphertext chain verifiable; finality depends on KMS receipt irreversible: true."
+      }
+    }
+  ]
+}
