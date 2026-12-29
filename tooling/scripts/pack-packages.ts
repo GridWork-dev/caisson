@@ -21,14 +21,14 @@ import {
   extensionlessImports,
 } from "./package-contents";
 
-interface Manifest extends PackedManifest {
+export interface Manifest extends PackedManifest {
+  version: string;
   private?: boolean;
 }
 
 const ROOT = join(import.meta.dir, "..", "..");
-const out = mkdtempSync(join(tmpdir(), "caisson-pack-"));
 
-function publishable(): { dir: string; pkg: Manifest }[] {
+export function publishable(): { dir: string; pkg: Manifest }[] {
   const found: { dir: string; pkg: Manifest }[] = [];
   for (const name of readdirSync(join(ROOT, "packages")).sort()) {
     const dir = join(ROOT, "packages", name);
@@ -43,13 +43,13 @@ function publishable(): { dir: string; pkg: Manifest }[] {
 /**
  * Pack one package and refuse a tarball whose manifest still carries a workspace range, that ships
  * test or tooling files, that lacks a file its entry points name, or whose compiled JavaScript
- * imports a relative path without a file extension.
+ * imports a relative path without a file extension. Returns the path of the tarball in `out`.
  */
-function pack(dir: string, pkg: Manifest): void {
+export function pack(dir: string, pkg: Manifest, out: string): string {
   const before = new Set(readdirSync(out));
   execFileSync("bun", ["pm", "pack", "--destination", out, "--quiet"], {
     cwd: dir,
-    stdio: "inherit",
+    stdio: ["ignore", "ignore", "inherit"],
   });
   const tarball = readdirSync(out).find((f) => !before.has(f));
   if (tarball === undefined)
@@ -77,11 +77,15 @@ function pack(dir: string, pkg: Manifest): void {
       );
     }
   }
+  return path;
 }
 
-const packages = publishable();
-if (packages.length === 0)
-  throw new Error("no publishable packages found under packages/");
-for (const { dir, pkg } of packages) pack(dir, pkg);
-rmSync(out, { recursive: true, force: true });
-process.stdout.write(`packed and checked ${packages.length} packages\n`);
+if (import.meta.main) {
+  const out = mkdtempSync(join(tmpdir(), "caisson-pack-"));
+  const packages = publishable();
+  if (packages.length === 0)
+    throw new Error("no publishable packages found under packages/");
+  for (const { dir, pkg } of packages) pack(dir, pkg, out);
+  rmSync(out, { recursive: true, force: true });
+  process.stdout.write(`packed and checked ${packages.length} packages\n`);
+}

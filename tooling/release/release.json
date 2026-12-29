@@ -1,0 +1,9 @@
+{
+  "@caisson-sh/kernel": {
+    "version": "0.11.0",
+    "change": "minor",
+    "what": "Credentials in property names are hidden too, Slack webhook addresses are known, and isMainModule is new.",
+    "sha256": "bb1901d41d5ece5504c6596c325327d9dc10179442f699bf431a37245b3a8741",
+    "integrity": "sha512-EYa5OZuhTxZlKqytm7SFl2UXKCTzcHkEsMf95xnN+aahxB/MnpvYM/GTnULL+h0h2OoGE/I15vzcA1cl0vCdZg=="
+  }
+}

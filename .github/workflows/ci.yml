@@ -67,6 +67,13 @@ jobs:
       # Test files outside any workspace package, which turbo never runs.
       - name: tests outside the workspaces
         run: bun test ./tools/demo-excerpts ./tooling/scripts
+      # The release scripts, with the Node and npm that the release uses.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "26.15.1"
+          package-manager-cache: false
+      - name: tests of the release scripts
+        run: bun test ./tooling/release
       - name: deterministic evals against their committed baselines
         run: bunx turbo run eval --no-daemon
       - name: tokens.css is a byte-identical rebuild of the TS tokens
