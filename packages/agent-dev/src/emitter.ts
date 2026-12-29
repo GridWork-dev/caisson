@@ -814,13 +814,13 @@ function detectJsonSecret(value: unknown): string | undefined {
   return undefined;
 }
 
-const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\]:]/g;
+const JSON_PIECE = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\]:]/g;
 
 /** Every string of a JSON text, names too, one per line. */
 function jsonStrings(text: string): string {
-  return [...text.matchAll(JSON_TOKEN)]
-    .filter(([token]) => token.startsWith('"'))
-    .map(([token]) => JSON.parse(token) as string)
+  return [...text.matchAll(JSON_PIECE)]
+    .filter(([piece]) => piece.startsWith('"'))
+    .map(([piece]) => JSON.parse(piece) as string)
     .join("\n");
 }
 
@@ -828,20 +828,20 @@ function jsonStrings(text: string): string {
 function hasDuplicateJsonKey(text: string): boolean {
   const scopes: (Set<string> | null)[] = [];
   let quoted = "";
-  for (const [token] of text.matchAll(JSON_TOKEN)) {
-    if (token === "{") {
+  for (const [piece] of text.matchAll(JSON_PIECE)) {
+    if (piece === "{") {
       scopes.push(new Set<string>());
-    } else if (token === "[") {
+    } else if (piece === "[") {
       scopes.push(null);
-    } else if (token === "}" || token === "]") {
+    } else if (piece === "}" || piece === "]") {
       scopes.pop();
-    } else if (token === ":") {
+    } else if (piece === ":") {
       const keys = scopes.at(-1)!;
       const key = JSON.parse(quoted) as string;
       if (keys.has(key)) return true;
       keys.add(key);
     } else {
-      quoted = token;
+      quoted = piece;
     }
   }
   return false;

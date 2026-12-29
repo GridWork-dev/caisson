@@ -16,6 +16,6 @@
 
 - Generated projects tell you to run `bun run test`. A bare `bun test` also picks up built output.
 - New Next.js starters queue a verification email with the HTTPS link supplied by trusted signup code. Upgrade this starter alongside email 2.0.0. The starter does not issue verification links itself.
-- Require `@modelcontextprotocol/sdk` 1.32 or newer, which fixes published security advisories. The generated Next.js starter now requires Next.js 16.4.1.
+- Require `@modelcontextprotocol/sdk` 1.32 or newer, which fixes published security advisories. Generated Next.js starters require Next.js 16.4.5.
 
 Earlier versions: see the changelog inside the package on npm.

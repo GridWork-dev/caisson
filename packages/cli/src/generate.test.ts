@@ -397,7 +397,7 @@ describe("generate — framework templates", () => {
     expect(parsed.dependencies).toMatchObject({
       "@caisson-sh/credits": "0.2.0",
       "@caisson-sh/field-crypto": "0.1.0",
-      next: "^16.4.1",
+      next: "^16.4.5",
       "@caisson-sh/kernel": `^${kernelVersion}`,
     });
     expect(parsed.devDependencies).toMatchObject({

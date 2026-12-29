@@ -16,7 +16,7 @@
       "@types/react": "^19.2.0",
       "@types/react-dom": "^19.2.0",
       "pg": "^8.16.0",
-      "next": "^16.4.1",
+      "next": "^16.4.5",
       "lucide-react": "^1.22.0",
       "@types/node": "^26.0.0",
       "@electric-sql/pglite": "^0.5.3",
@@ -69,11 +69,18 @@
     "@react-email/render": "^2.2.0",
     "body-parser": "^2.4.0",
     "browserslist": "^4.28.7",
+    "bullmq": {
+      "cron-parser": "^5.10.1",
+      "semver": "^7.8.6"
+    },
     "cross-spawn": "^7.1.2",
+    "dependency-cruiser": {
+      "semver": "^7.8.6"
+    },
     "domutils": "^4.1.0",
     "engine.io": "^6.6.13",
     "fast-uri": "^4.2.3",
-    "glob": "^14.0.2",
+    "glob": "^14.0.6",
     "ip-address": "^10.7.4",
     "launch-editor": "^2.14.2",
     "minimatch": "^11.0.8",
