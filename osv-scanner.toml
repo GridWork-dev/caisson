@@ -2,6 +2,10 @@
 # date. Everything that can be fixed is fixed by a version bump instead; the minimum versions are in
 # "overrides" in package.json. Drop an override once the package that needs it asks for a fixed version
 # itself.
+#
+# docs/security-model.md tells users about the exception below. It also names glob 10 and minimatch 9 under
+# Google's key library: "overrides" lifts both here, but an installation from npm without the same overrides
+# can still get them.
 
 [[IgnoredVulns]]
 id = "CVE-2023-54404"

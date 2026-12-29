@@ -39,3 +39,19 @@ outside the project has audited them, and using them certifies nothing.
 - **`tool-exec`.** It limits which programs start. What they do afterwards is not contained.
 - **Pattern matching.** The local content filter and the search for personal data use patterns, so they miss
   some cases.
+
+## Known points in packages of others
+
+`npm audit` names these when you install the packages below, in the versions of December 29, 2026. That
+means the affected versions are there, not that their code runs. Other people's packages ask for them. This
+repository lifts `glob` and `minimatch` with `overrides` in its own `package.json`. That does not reach your
+installation, but you can set the same in yours.
+
+- **zod 3, through Inngest.** It comes with `jobs` 0.7.6, and with `audit-worm` 3.0.0 through `jobs`.
+  Checking a very long list with many wrong entries can use up the memory (CVE-2023-54404, rated high).
+  zod 3 has no fixed version. Installing `jobs` runs none of this: its Inngest adapter only calls the client
+  that you give it. That client checks Inngest's own answers with zod 3. If your application also receives
+  requests from Inngest, limit their size before they are read.
+- **`glob` 10 and `minimatch` 9, through Google's key library.** They come with `field-crypto` 2.0.0, and
+  with `guardrails` 0.5.3 through `field-crypto`. Both have known reports, rated moderate. `rimraf` 5 brings
+  them. google-gax 5.0.8 and gaxios 7.1.3 ask for `rimraf`, but no code file that they ship uses it.
