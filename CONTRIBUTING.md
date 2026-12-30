@@ -44,4 +44,6 @@ changeset (`bunx changeset`) that tells users what changed. Commit subjects foll
 [Conventional Commits](https://www.conventionalcommits.org/), for example
 `fix(auth): reject expired sessions`.
 
+Releases to npm: see [releasing](docs/releasing.md).
+
 Contributions are licensed under [Apache-2.0](LICENSE), section 5. There is no contributor agreement.

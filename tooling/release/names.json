@@ -1,0 +1,16 @@
+[
+  "@caisson-sh/ai-config",
+  "@caisson-sh/audit-worm",
+  "@caisson-sh/auth",
+  "@caisson-sh/billing",
+  "@caisson-sh/billing-orchestration",
+  "@caisson-sh/field-crypto",
+  "@caisson-sh/guardrails",
+  "@caisson-sh/jobs",
+  "@caisson-sh/kernel",
+  "@caisson-sh/local-privacy",
+  "@caisson-sh/mcp-server",
+  "@caisson-sh/rate-limit",
+  "@caisson-sh/signing-primitive",
+  "@caisson-sh/tenancy-rls"
+]
