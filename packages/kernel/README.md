@@ -132,4 +132,4 @@ From `/node`, which also has everything above:
 
 ## Status
 
-Version 0.11.0, as on npm. Early software, maintained as time allows. Part of [Caisson](../../README.md). License: [Apache-2.0](LICENSE).
+Version 0.11.0, not released yet. npm has 0.10.2, which may differ from this page. Early software, maintained as time allows. Part of [Caisson](../../README.md). License: [Apache-2.0](LICENSE).

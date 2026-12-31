@@ -89,9 +89,9 @@ The full list is in [docs/architecture.md](docs/architecture.md). Every package 
 
 Reviews by AI models in December 2026 found defects in the versions of September 2026. 14 of the 47 packages have a repaired version on npm. The other 33 on npm are still the old ones: do not use those for real data.
 
-**Published, the same code as here:** [`auth`](packages/auth) 0.4.7, [`billing-orchestration`](packages/billing-orchestration) 0.5.0, [`field-crypto`](packages/field-crypto) 2.0.0, [`guardrails`](packages/guardrails) 0.5.3, [`kernel`](packages/kernel) 0.11.0, [`local-privacy`](packages/local-privacy) 0.3.0, [`signing-primitive`](packages/signing-primitive) 0.5.0.
+**Published, the same code as here:** [`auth`](packages/auth) 0.4.7, [`billing-orchestration`](packages/billing-orchestration) 0.5.0, [`field-crypto`](packages/field-crypto) 2.0.0, [`guardrails`](packages/guardrails) 0.5.3, [`local-privacy`](packages/local-privacy) 0.3.0, [`signing-primitive`](packages/signing-primitive) 0.5.0.
 
-**Published, but this repository is a step further:** [`ai-config`](packages/ai-config) (npm 0.3.12, here 0.4.0), [`audit-worm`](packages/audit-worm) (npm 3.0.0, here 3.0.1), [`billing`](packages/billing) (npm 0.6.11, here 0.6.12), [`jobs`](packages/jobs) (npm 0.7.6, here 0.8.0), [`mcp-server`](packages/mcp-server) (npm 1.0.1, here 2.0.0), [`rate-limit`](packages/rate-limit) (npm 0.3.0, here 0.3.1), [`tenancy-rls`](packages/tenancy-rls) (npm 0.7.0, here 0.7.1). The versions here are not released yet, and their changelogs say what the ones on npm still lack.
+**Published, but this repository is a step further:** [`ai-config`](packages/ai-config) (npm 0.3.12, here 0.4.0), [`audit-worm`](packages/audit-worm) (npm 3.0.0, here 3.0.1), [`billing`](packages/billing) (npm 0.6.11, here 0.6.12), [`jobs`](packages/jobs) (npm 0.7.6, here 0.8.0), [`kernel`](packages/kernel) (npm 0.10.2, here 0.11.0), [`mcp-server`](packages/mcp-server) (npm 1.0.1, here 2.0.0), [`rate-limit`](packages/rate-limit) (npm 0.3.0, here 0.3.1), [`tenancy-rls`](packages/tenancy-rls) (npm 0.7.0, here 0.7.1). The versions here are not released yet, and their changelogs say what the ones on npm still lack.
 
 <details>
 <summary>Not released yet: the other 33 packages</summary>

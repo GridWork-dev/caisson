@@ -1,6 +1,6 @@
 # Changelog of @caisson-sh/kernel
 
-## 0.11.0
+## 0.11.0 (not released yet)
 
 - New: `isMainModule` in `@caisson-sh/kernel/node` tells whether a file was started directly. It also works on Node versions without `import.meta.main` (before 22.18, and 24.0 to 24.1).
 - Fix credentials staying visible when they stand in a property name, such as a map keyed by connection
