@@ -3,7 +3,7 @@
 # "overrides" in package.json. Drop an override once the package that needs it asks for a fixed version
 # itself.
 #
-# docs/security-model.md tells users about the first exception below. It also names glob 10 and minimatch 9 under
+# docs/security-model.md tells users about the exception below. It also names glob 10 and minimatch 9 under
 # Google's key library: "overrides" lifts both here, but an installation from npm without the same overrides
 # can still get them.
 
@@ -11,8 +11,3 @@
 id = "CVE-2023-54404"
 ignoreUntil = 2027-02-10
 reason = "zod 3.25.76, held by inngest's own ^3.25.0 dependency (still current in inngest 4.26). zod/v3 is affected: ZodArray reports one issue per failing element with no cap, and no fixed 3.x release exists. In this repo inngest uses it only to parse Inngest Event API responses and signed Inngest requests, and no package mounts an inngest serve handler. inngest moving to zod 4, or a root override, would only hide this, because zod 4.6.6 still ships the unfixed ./v3 export; re-check those inngest code paths at expiry. This ignore matches the advisory ID across the whole tree, so it would also hide any other zod below 4.6.6 that enters the lockfile. Accepted 2026-11-10."
-
-[[IgnoredVulns]]
-id = "CVE-2026-162207"
-ignoreUntil = 2027-01-08
-reason = "minimatch 11.0.20: compiling a crafted search pattern can keep a process busy for seconds. It comes with eslint and Storybook, with the command line of react-email and with rimraf under Google's libraries. No code in this repository gives it a pattern. The fixed version 11.0.25 is from 2026-12-25 and younger than the seven days that bunfig.toml asks for. Raise it from 2027-01-02 on and delete this entry with it. Accepted 2026-12-30."
